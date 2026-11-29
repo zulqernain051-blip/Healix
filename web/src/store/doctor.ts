@@ -24,6 +24,7 @@ interface DoctorState {
   submitAiFeedback: (caseId: string, data: { agree: boolean; feedbackText?: string }) => Promise<void>;
 }
 
+let caseReviewRequest = 0;
 export const useDoctorStore = create<DoctorState>((set, get) => ({
   queue: [],
   highRiskQueue: [],
@@ -59,12 +60,13 @@ export const useDoctorStore = create<DoctorState>((set, get) => ({
   },
 
   fetchCaseReview: async (caseId) => {
+    const request = ++caseReviewRequest;
     set({ isLoading: true, caseReview: null });
     try {
       const caseReview = await api('GET', `/cases/${caseId}/review`);
-      set({ caseReview, isLoading: false });
+      if (request === caseReviewRequest) set({ caseReview, isLoading: false });
     } catch (e) {
-      set({ isLoading: false });
+      if (request === caseReviewRequest) set({ isLoading: false });
       throw e;
     }
   },
