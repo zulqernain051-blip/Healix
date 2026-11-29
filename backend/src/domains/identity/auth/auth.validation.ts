@@ -75,12 +75,15 @@ export const resendOtpSchema = z.object({
   emailOrPhone: z.string().trim().min(1, 'Email or phone number is required')
 });
 
+const portalRole = z.enum(['ADMIN', 'DOCTOR']).optional();
 export const loginSchema = z.object({
   emailOrPhone: z.string().trim().min(1, 'Email or phone number is required'),
-  password: z.string().min(1, 'Password is required')
+  password: z.string().min(1, 'Password is required'),
+  portalRole,
 });
 
-export const googleLoginSchema = z.object({ credential: z.string().min(100, 'Google credential is required') });
+export const googleLoginSchema = z.object({ credential: z.string().min(100, 'Google credential is required'), portalRole });
+export const verifyPortalMfaSchema = verifyOtpSchema.extend({ portalRole });
 
 export const refreshTokenSchema = z.object({
   refreshToken: z.string().min(1, 'Refresh token is required')
