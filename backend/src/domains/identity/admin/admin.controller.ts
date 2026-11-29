@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { AdminService } from './admin.service';
+import { InviteUserUseCase } from './usecases/invite-user.usecase';
 import {
   updateUserStatusSchema, deleteUserSchema,
   rejectCredentialSchema, revokeCredentialSchema,
@@ -30,6 +31,16 @@ export const createDoctor = async (req: Request, res: Response) => {
 
 export const inviteUser = async (req: Request, res: Response) => {
   try { ok(res, await AdminService.inviteUser(req.body, (req as any).user.id)); } catch (e) { fail(res, e); }
+};
+
+export const listInvitations = async (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  try { ok(res, await InviteUserUseCase.list()); } catch (e) { fail(res, e); }
+};
+
+export const replaceInvitation = async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  try { ok(res, await InviteUserUseCase.replace(req.params.id, (req as any).user.id)); } catch (e) { fail(res, e); }
 };
 
 export const createParamedic = async (req: Request, res: Response) => {
@@ -128,6 +139,39 @@ export const revokeDoctor = async (req: Request, res: Response): Promise<void> =
     const parsed = revokeCredentialSchema.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ success: false, message: parsed.error.errors[0].message }); return; }
     ok(res, await AdminService.revokeDoctor(req.params.id, parsed.data.reason, (req as any).user), 'Doctor revoked');
+  } catch (e) { fail(res, e); }
+};
+
+// ─── PARAMEDIC CREDENTIALS ────────────────────────────────────────────────────
+export const getPendingParamedics = async (_req: Request, res: Response) => {
+  try { ok(res, await AdminService.getPendingParamedics()); } catch (e) { fail(res, e); }
+};
+
+export const getAllParamedics = async (req: Request, res: Response) => {
+  try {
+    ok(res, await AdminService.getAllParamedics(req.query.status as string | undefined));
+  } catch (e) { fail(res, e); }
+};
+
+export const approveParamedic = async (req: Request, res: Response) => {
+  try {
+    ok(res, await AdminService.approveParamedic(req.params.id, (req as any).user), 'Paramedic approved successfully');
+  } catch (e) { fail(res, e); }
+};
+
+export const rejectParamedic = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = rejectCredentialSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ success: false, message: parsed.error.errors[0].message }); return; }
+    ok(res, await AdminService.rejectParamedic(req.params.id, parsed.data.reason, (req as any).user), 'Paramedic rejected');
+  } catch (e) { fail(res, e); }
+};
+
+export const revokeParamedic = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = revokeCredentialSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ success: false, message: parsed.error.errors[0].message }); return; }
+    ok(res, await AdminService.revokeParamedic(req.params.id, parsed.data.reason, (req as any).user), 'Paramedic revoked');
   } catch (e) { fail(res, e); }
 };
 
