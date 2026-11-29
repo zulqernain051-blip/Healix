@@ -2,10 +2,13 @@ import { useAppTheme, useThemeValue } from '../../theme/ThemeProvider';
 import type { ThemeColors } from '../../theme';
 import { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, SafeAreaView, StatusBar, FlatList, Platform } from 'react-native';
-import { Card, Button, Chip, Divider, Portal, Dialog, TextInput as PaperTextInput } from 'react-native-paper';
+import { Card, Button, Chip, Divider, Portal, TextInput as PaperTextInput } from 'react-native-paper';
+import { ClinicalDialog as Dialog } from '../../components/common/ClinicalDialog';
 import { navigate } from '../../utils/navigation';
 import { useAdminNurses, useAdminPendingNurses, useApproveNurse, useRejectNurse, useRevokeNurse } from '../../hooks/useAdmin';
 import { SPACING, RADIUS } from '../../theme';
+import { downloadPrivateFile } from '../../utils/fileTransfer';
+import { Linking } from 'react-native';
 
 export default function AdminNurses() {
   const { dark: isDarkTheme } = useAppTheme();
@@ -22,9 +25,11 @@ export default function AdminNurses() {
   const { mutateAsync: revokeNurse } = useRevokeNurse();
 
   const isLoading = isLoadingPending || isLoadingNurses;
-  const [tab, setTab] = useState<'PENDING' | 'ALL'>('PENDING');
+  const [tab, setTab] = useState<'PENDING' | 'REVOKED' | 'ALL'>('PENDING');
   const [reasonModal, setReasonModal] = useState<{ id: string; mode: 'REJECT' | 'REVOKE' } | null>(null);
   const [reasonText, setReasonText] = useState('');
+
+  const revokedNurses = nurses.filter((n: any) => n.verificationStatus === 'REVOKED' || n.verificationStatus === 'REJECTED');
 
   const notify = (title: string, msg: string) => {
     if (Platform.OS === 'web') alert(`${title}: ${msg}`);
@@ -60,9 +65,25 @@ export default function AdminNurses() {
     }
   };
 
-  const activeList = tab === 'PENDING' ? pendingNurses : nurses;
+  const openDoc = async (fileUrl: string, nurseId: string) => {
+    try {
+      const parsed = new URL(fileUrl);
+      if (parsed.pathname.includes(`/nurses/${nurseId}/documents/`)) {
+        await downloadPrivateFile(parsed.pathname.replace('/api/v1', ''), parsed.pathname.split('/').pop() || 'document.pdf');
+      } else if (['https:', 'http:'].includes(parsed.protocol)) {
+        await Linking.openURL(fileUrl);
+      }
+    } catch (e: any) {
+      notify('Document Error', e.message || 'Unable to open document');
+    }
+  };
 
-  const renderItem = ({ item: nurse }: any) => (
+  const activeList = tab === 'PENDING' ? pendingNurses : tab === 'REVOKED' ? revokedNurses : nurses;
+
+  const renderItem = ({ item: nurse }: any) => {
+    const noteReason = nurse.revocationReason || nurse.rejectionReason;
+    const docs: any[] = nurse.user?.documents || [];
+    return (
     <Card style={styles.card}>
       <Card.Content>
         <View style={styles.cardHeader}>
@@ -98,6 +119,30 @@ export default function AdminNurses() {
           <Text style={styles.detailValue}>{nurse.cnic || 'Recorded'}</Text>
         </View>
 
+        {!!noteReason && (
+          <View style={{ backgroundColor: nurse.verificationStatus === 'PENDING' ? COLORS.amberLight : COLORS.redLight, padding: 8, borderRadius: RADIUS.sm, marginTop: 6 }}>
+            <Text style={{ color: COLORS.textDark, fontSize: 12 }}>
+              <Text style={{ fontWeight: '800' }}>Note / Reason: </Text>
+              {noteReason}
+            </Text>
+          </View>
+        )}
+
+        {docs.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            {docs.map((doc: any) => (
+              <Button
+                key={doc.id}
+                mode="outlined"
+                compact
+                onPress={() => void openDoc(doc.fileUrl, nurse.id)}
+              >
+                {doc.documentType}
+              </Button>
+            ))}
+          </View>
+        )}
+
         {nurse.verificationStatus === 'PENDING' && (
           <View style={styles.actionsRow}>
             <Button
@@ -122,6 +167,21 @@ export default function AdminNurses() {
           </View>
         )}
 
+        {(nurse.verificationStatus === 'REVOKED' || nurse.verificationStatus === 'REJECTED') && (
+          <View style={styles.actionsRow}>
+            <Button
+              mode="contained"
+              buttonColor={COLORS.emeraldFill}
+              textColor={COLORS.onAccent}
+              onPress={() => void handleApprove(nurse.id)}
+              style={{ flex: 1, borderRadius: RADIUS.md }}
+              labelStyle={{ fontWeight: '700' }}
+            >
+              Re-Verify &amp; Restore PNC
+            </Button>
+          </View>
+        )}
+
         {nurse.verificationStatus === 'VERIFIED' && (
           <View style={styles.actionsRow}>
             <Button
@@ -138,6 +198,7 @@ export default function AdminNurses() {
       </Card.Content>
     </Card>
   );
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -164,11 +225,21 @@ export default function AdminNurses() {
 
           <TouchableOpacity
             activeOpacity={0.8}
+            style={[styles.tabBtn, tab === 'REVOKED' && styles.tabBtnActive]}
+            onPress={() => setTab('REVOKED')}
+          >
+            <Text style={[styles.tabBtnText, tab === 'REVOKED' && styles.tabBtnTextActive]}>
+              Revoked ({revokedNurses.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
             style={[styles.tabBtn, tab === 'ALL' && styles.tabBtnActive]}
             onPress={() => setTab('ALL')}
           >
             <Text style={[styles.tabBtnText, tab === 'ALL' && styles.tabBtnTextActive]}>
-              All Nurses ({nurses.length})
+              All ({nurses.length})
             </Text>
           </TouchableOpacity>
         </View>
