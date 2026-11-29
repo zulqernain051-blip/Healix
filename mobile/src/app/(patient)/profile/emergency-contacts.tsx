@@ -3,7 +3,9 @@ import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import { appAlert } from '../../../components/common/AppDialogs';
 import { useState } from 'react';
-import { StyleSheet, View, ScrollView, TouchableOpacity, SafeAreaView, StatusBar, Linking, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { Text, Avatar } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/auth';
@@ -65,17 +67,14 @@ export default function EmergencyContactsScreen() {
   const contacts = patientProfile?.emergencyContacts || [];
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+      <ClinicalHeader
+        showBack
+        eyebrow="SAFETY NETWORK"
+        title="Emergency Contacts"
+        subtitle="Notified automatically on SOS triggers"
+      />
       <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Text style={styles.backIcon}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Emergency Contacts</Text>
-          <View style={{ width: 40 }} />
-        </View>
 
         <ScrollView contentContainerStyle={styles.listContainer} showsVerticalScrollIndicator={false}>
           {contacts.length > 0 ? (
