@@ -2,12 +2,13 @@
 import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import React from 'react';
-import { StyleSheet, View, ScrollView, TouchableOpacity, SafeAreaView, StatusBar } from 'react-native';
+import { StyleSheet, View, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from 'react-native-paper';
-import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/auth';
 import { useRiskHistory } from '../../../hooks/useRecords';
 import { SPACING, TYPOGRAPHY } from '../../../theme';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 
 import { RiskHistoryCard } from '../../../components/patient/RiskHistoryCard';
 import { LoadingState } from '../../../components/common/LoadingState';
@@ -19,7 +20,6 @@ export default function RiskHistoryScreen() {
   const { colors: COLORS } = useAppTheme();
   const styles = useThemeValue(createStyles);
 
-  const router = useRouter();
   const { user } = useAuthStore();
   const patientId = user?.patientId || '';
 
@@ -29,17 +29,14 @@ export default function RiskHistoryScreen() {
   if (error) return <ErrorState error={error as Error} onRetry={refetch} />;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+      <ClinicalHeader
+        showBack
+        eyebrow="AI TRIAGE TIMELINE"
+        title="AI Risk History"
+        subtitle="Multi-modal vitals &amp; risk fusion evaluations"
+      />
       <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Text style={styles.backIcon}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>AI Risk History</Text>
-          <View style={{ width: 40 }} />
-        </View>
 
         <ScrollView contentContainerStyle={styles.listContainer} showsVerticalScrollIndicator={false}>
           {riskHistory && riskHistory.length > 0 ? (
