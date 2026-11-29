@@ -35,6 +35,7 @@ export interface ResendOtpPayload {
 export interface LoginPayload {
   emailOrPhone: string;
   password: string;
+  portalRole?: 'ADMIN' | 'DOCTOR';
   deviceInfo?: string;
   ipAddress?: string;
 }
