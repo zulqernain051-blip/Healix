@@ -1,10 +1,17 @@
 import { prisma } from '../../../../common/config/database';
 import { AppError } from '../../../../common/errors/AppError';
 import * as bcrypt from 'bcrypt';
+import { AuthService } from '../../auth/auth.service';
+import { registerInvitedSchema } from '../../auth/auth.validation';
+import { z } from 'zod';
+
+const doctorAccountInput = registerInvitedSchema.pick({
+  email: true, phone: true, fullName: true, password: true, cnic: true,
+}).extend({ pmdcNumber: z.string().trim().min(4, 'Enter a valid PMDC registration number.') });
 
 export class CreateDoctorUseCase {
-  async execute(payload: any, admin: any) {
-    const { email, phone, fullName, password, cnic, pmdcNumber } = payload;
+  async execute(payload: unknown, admin: { id: string }) {
+    const { email, phone, fullName, password, cnic, pmdcNumber } = doctorAccountInput.parse(payload);
     
     const existingEmail = await prisma.user.findUnique({ where: { email } });
     if (existingEmail) throw new AppError('Email is already registered', 409);
@@ -14,10 +21,10 @@ export class CreateDoctorUseCase {
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    return prisma.$transaction(async (tx) => {
+    const user = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
-          email, phone, fullName, passwordHash, role: 'DOCTOR', status: 'ACTIVE', emailVerificationRequired: false,
+          email, phone, fullName, passwordHash, role: 'DOCTOR', status: 'PENDING_VERIFICATION', emailVerificationRequired: true,
           doctor: {
             create: {
               cnic,
@@ -42,5 +49,6 @@ export class CreateDoctorUseCase {
 
       return user;
     });
+    return { ...user, verificationEmailSent: await AuthService.sendInitialVerification(user) };
   }
 }
