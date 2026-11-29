@@ -44,6 +44,55 @@ router.post('/:id/verification/file', (req, _res, next) => { try { own(req); nex
   const doc = await UploadDocumentUseCase.execute(nurse.userId, nurse.id, parsed.data.documentType, url);
   res.status(201).json({ success: true, data: doc });
 }));
+router.post('/:id/verification/resubmit', (req, _res, next) => { try { own(req); next(); } catch(e) { next(e); } }, asyncHandler(async (req, res) => {
+  const input = z.object({
+    pncNumber: z.string().trim().min(4, 'Enter a valid PNC registration number').max(60).optional(),
+    licenseNumber: z.string().trim().max(60).optional(),
+    note: z.string().trim().max(1000).optional(),
+  }).safeParse(req.body ?? {});
+  if (!input.success) throw new AppError(input.error.errors[0]?.message || 'Invalid verification input', 400);
+
+  const nurse = await prisma.nurse.findUnique({ where: { id: req.params.id } });
+  if (!nurse) throw new AppError('Nurse profile not found', 404);
+  if (nurse.verificationStatus === 'VERIFIED') {
+    throw new AppError('Your PNC credentials are already verified', 400);
+  }
+
+  const { pncNumber, licenseNumber, note } = input.data;
+  if (pncNumber && pncNumber !== nurse.pncNumber) {
+    const duplicate = await prisma.nurse.findFirst({ where: { pncNumber, id: { not: nurse.id } } });
+    if (duplicate) throw new AppError('This PNC registration number is already linked to another nurse account', 409);
+  }
+
+  const reasonNote = note
+    ? nurse.revocationReason
+      ? `${nurse.revocationReason} | Re-submission note: ${note}`
+      : `Re-submission note: ${note}`
+    : nurse.revocationReason;
+
+  const updated = await prisma.$transaction(async tx => {
+    await tx.userDocument.updateMany({
+      where: { userId: nurse.userId, status: 'REJECTED' },
+      data: { status: 'PENDING', rejectionReason: null },
+    });
+    return tx.nurse.update({
+      where: { id: nurse.id },
+      data: {
+        ...(pncNumber ? { pncNumber } : {}),
+        ...(licenseNumber !== undefined ? { licenseNumber: licenseNumber || null } : {}),
+        verificationStatus: 'PENDING',
+        rejectionReason: null,
+        ...(reasonNote !== undefined ? { revocationReason: reasonNote } : {}),
+      },
+    });
+  });
+
+  res.json({
+    success: true,
+    message: 'Credentials submitted for administrator re-verification',
+    data: updated,
+  });
+}));
 router.get('/:id/documents/:filename', asyncHandler(async (req, res) => {
   own(req);
   if (!/^[a-f0-9-]{36}\.(pdf|png|jpg)$/.test(req.params.filename)) throw new AppError('Invalid document filename', 400);
