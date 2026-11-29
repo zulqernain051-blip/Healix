@@ -24,6 +24,12 @@ export interface MedicalHistoryResponse {
   chronicConditions: Condition[];
   allergies: Allergy[];
   medications: Medication[];
+  diagnoses?: { id: string; description: string; diagnosedAt: string; doctor?: { user: { fullName: string } } }[];
+  recentCheckups?: {
+    id: string; completedAt: string; request: { type: string };
+    nurse?: { user: { fullName: string } } | null;
+    doctor?: { user: { fullName: string } } | null;
+  }[];
 }
 
 export interface ConditionDTO {
