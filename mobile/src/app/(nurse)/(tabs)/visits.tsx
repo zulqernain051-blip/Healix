@@ -2,12 +2,14 @@
 import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import { useState } from 'react';
-import { StyleSheet, View, ScrollView, SafeAreaView, RefreshControl, TouchableOpacity, StatusBar } from 'react-native';
+import { StyleSheet, View, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from 'react-native-paper';
 import { navigate } from '../../../utils/navigation';
 import { useAuthStore } from '../../../store/auth';
 import { useNurseVisits } from '../../../hooks/useVisits';
 import { VisitSummaryCard } from '../../../components/visits/VisitSummaryCard';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { Visit } from '../../../types/visit';
 import { SPACING } from '../../../theme';
 
@@ -42,12 +44,13 @@ export default function NurseVisitsScreen() {
   });
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
-      <View style={styles.headerBox}>
-        <Text style={styles.headerTitle}>Assigned Visits</Text>
-        <Text style={styles.headerSub}>Manage your care schedule</Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
+      <ClinicalHeader
+        eyebrow="FIELD NURSING"
+        title="Assigned Visits"
+        subtitle="Verify arrival, record vitals &amp; complete care"
+        roundedBottom
+      />
 
       <ScrollView
         style={styles.scroll}
@@ -104,12 +107,9 @@ export default function NurseVisitsScreen() {
 }
 
 const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
-  headerBox: { padding: 20, paddingBottom: 24 },
-  headerTitle: { color: COLORS.textDark, fontSize: 24, fontWeight: '800' },
-  headerSub: { color: COLORS.emerald, fontSize: 14, marginTop: 6, fontWeight: '600' },
-  scroll: { flex: 1, backgroundColor: COLORS.surfaceCard, borderTopLeftRadius: 30, borderTopRightRadius: 30, overflow: 'hidden' },
-  scrollContent: { padding: 20, paddingBottom: 40, paddingTop: 24 },
+  container: { flex: 1, backgroundColor: COLORS.surface },
+  scroll: { flex: 1, backgroundColor: COLORS.surface },
+  scrollContent: { padding: 20, paddingBottom: 40, paddingTop: 18 },
   filterRow: { flexDirection: 'row', gap: 8, marginBottom: 20 },
   pill: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.inputBorder },
   pillActive: { backgroundColor: COLORS.emerald, borderColor: COLORS.emerald },
