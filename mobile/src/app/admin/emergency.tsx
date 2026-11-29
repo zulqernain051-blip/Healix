@@ -3,7 +3,8 @@ import type { ThemeColors } from '../../theme';
 import { useState } from 'react';
 import { navigate } from '../../utils/navigation';
 import { View, StyleSheet, ScrollView, SafeAreaView, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { Text, Card, Chip, Appbar, Button, Portal, Dialog, TextInput, Divider } from 'react-native-paper';
+import { Text, Card, Chip, Appbar, Button, Portal, TextInput, Divider } from 'react-native-paper';
+import { ClinicalDialog as Dialog } from '../../components/common/ClinicalDialog';
 import { useRouter } from 'expo-router';
 import {
   useAdminEmergencies,
