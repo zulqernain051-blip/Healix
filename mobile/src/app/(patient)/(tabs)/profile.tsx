@@ -30,7 +30,10 @@ export default function ProfileScreen() {
   const initials = userName.split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2) || 'P';
 
   const accountItems = [
-    { id: 'personal', title: 'Personal Information', sub: 'Name, address, CNIC & contact info', icon: 'person-outline' as const, bg: COLORS.blueLight, fg: COLORS.navy, route: '/(patient)/profile/edit' },
+    { id: 'personal', title: 'Personal Information', sub: 'Name, address, CNIC & contact info', icon: 'person-outline' as const, bg: COLORS.blueLight, fg: COLORS.primaryText, route: '/(patient)/profile/edit' },
+    { id: 'account', title: 'Account Details', sub: 'Email, phone and account security', icon: 'person-circle-outline' as const, bg: COLORS.blueLight, fg: COLORS.primaryText, route: '/account' },
+    { id: 'care-contacts', title: 'Care Contacts', sub: 'Contact your assigned care team', icon: 'people-outline' as const, bg: COLORS.blueLight, fg: COLORS.primaryText, route: '/care-contacts' },
+    { id: 'contracts', title: 'Care Contracts', sub: 'Active agreements and completed care', icon: 'document-text-outline' as const, bg: COLORS.blueLight, fg: COLORS.primaryText, route: '/(patient)/marketplace/contracts' },
     { id: 'emergency', title: 'Emergency Contacts', sub: 'Next-of-kin & rapid response list', icon: 'warning-outline' as const, bg: COLORS.redLight, fg: COLORS.red, route: '/(patient)/profile/emergency-contacts' },
     { id: 'medical', title: 'Medical Information', sub: 'Allergies, conditions & medications', icon: 'medkit-outline' as const, bg: COLORS.emeraldLight, fg: COLORS.emerald, route: '/(patient)/health/medical' },
     { id: 'payments', title: 'Payment History', sub: 'Receipts & visit invoices', icon: 'card-outline' as const, bg: COLORS.purpleLight, fg: COLORS.purple, route: '/(patient)/health/payments' },
