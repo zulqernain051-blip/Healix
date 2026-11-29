@@ -206,6 +206,16 @@ export class VisitRepository {
       const { OutboxRepository } = require('../../../common/events/outbox.repository');
       const { EVENTS } = require('../../../common/events/app-event-bus');
 
+      const request = await tx.careRequest.findUnique({ where: { id: visit.requestId }, select: { status: true, contract: true } });
+      const contract = request?.contract;
+      if (request?.status === 'COMPLETED' && contract?.status === 'ACTIVE') {
+        const closed = await tx.contract.updateMany({ where: { id: contract.id, status: 'ACTIVE' }, data: { status: 'COMPLETED' } });
+        if (closed.count) {
+          await tx.contractAuditLog.create({ data: { contractId: contract.id, action: 'COMPLETED', actorId: 'SYSTEM', actorRole: 'SYSTEM', note: 'The final scheduled visit was completed. Visit review and billing remain separate.', beforeValue: JSON.stringify(contract), afterValue: JSON.stringify({ ...contract, status: 'COMPLETED' }) } });
+          await OutboxRepository.createEvent(tx, { eventType: 'CONTRACT_COMPLETED', aggregateType: 'CONTRACT', aggregateId: contract.id, payload: { contractId: contract.id } });
+        }
+      }
+
       await OutboxRepository.createEvent(tx, {
         eventType: EVENTS.VISIT_COMPLETED,
         aggregateType: 'VISIT',
