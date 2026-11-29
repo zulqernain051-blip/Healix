@@ -64,7 +64,7 @@ export function usePaperTheme() {
   const { colors: c, dark } = useAppTheme();
   return useMemo(() => {
     const base = dark ? MD3DarkTheme : MD3LightTheme;
-    return { ...base, colors: { ...base.colors,
+    return { ...base, roundness: 14, colors: { ...base.colors,
       primary: c.primaryText, onPrimary: dark ? c.bg : c.onAccent, primaryContainer: c.blueLight, onPrimaryContainer: c.primaryText,
       secondary: c.iconPurple, onSecondary: dark ? c.bg : c.onAccent, secondaryContainer: c.quickPurple, onSecondaryContainer: c.iconPurple,
       tertiary: c.teal, onTertiary: dark ? c.bg : c.onAccent, tertiaryContainer: c.tealLight, onTertiaryContainer: c.teal,
