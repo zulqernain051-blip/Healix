@@ -1,16 +1,17 @@
+import { useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { Button, TextInput } from 'react-native-paper';
+import { useRouter } from 'expo-router';
 import { useAppTheme, useThemeValue } from '../../theme/ThemeProvider';
 import type { ThemeColors } from '../../theme';
-import { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, Platform, StatusBar } from 'react-native';
-import { TextInput, Button, Card } from 'react-native-paper';
-import { useRouter } from 'expo-router';
+import { RADIUS } from '../../theme';
 import { useChangePassword } from '../../hooks/useAuth';
-import { SPACING, RADIUS } from '../../theme';
+import { AuthShell } from '../../components/auth/AuthShell';
+import { appAlert } from '../../components/common/AppDialogs';
 
 export default function ChangePasswordScreen() {
   const { colors: COLORS } = useAppTheme();
   const styles = useThemeValue(createStyles);
-
   const router = useRouter();
   const changeMutation = useChangePassword();
   const isLoading = changeMutation.isPending;
@@ -18,23 +19,21 @@ export default function ChangePasswordScreen() {
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-
-  const notify = (title: string, msg: string) => {
-    if (Platform.OS === 'web') alert(`${title}: ${msg}`);
-    else Alert.alert(title, msg);
-  };
+  const [hideOld, setHideOld] = useState(true);
+  const [hideNew, setHideNew] = useState(true);
+  const [hideConfirm, setHideConfirm] = useState(true);
 
   const handleSubmit = async () => {
     if (oldPassword.trim().length === 0) {
-      notify('Validation Error', 'Please enter your current password.');
+      appAlert('Validation Error', 'Please enter your current password.');
       return;
     }
     if (newPassword.length < 8) {
-      notify('Validation Error', 'New password must be at least 8 characters long.');
+      appAlert('Validation Error', 'New password must be at least 8 characters long.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      notify('Validation Error', 'Passwords do not match.');
+      appAlert('Validation Error', 'Passwords do not match.');
       return;
     }
 
@@ -42,116 +41,114 @@ export default function ChangePasswordScreen() {
       { oldPassword, newPassword },
       {
         onSuccess: () => {
-          if (Platform.OS === 'web') {
-            alert('Your password has been updated. Please sign in again.');
-            router.replace('/auth/login');
-          } else {
-            Alert.alert(
-              'Password Changed Successfully',
-              'Your password has been updated. Please sign in again.',
-              [{ text: 'OK', onPress: () => router.replace('/auth/login') }]
-            );
-          }
+          appAlert(
+            'Password Updated',
+            'Your password has been updated. Please sign in again.',
+            [{ text: 'OK', onPress: () => router.replace('/auth/login') }]
+          );
         },
-        onError: (err: any) => notify('Change Password Failed', err.message),
+        onError: (err: any) => appAlert('Change Password Failed', err.message || 'Unable to update password.'),
       }
     );
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <StatusBar barStyle="light-content" />
-      <View style={styles.hero}>
-        <Text style={styles.eyebrow}>ACCOUNT SECURITY</Text>
-        <Text style={styles.title}>Change Password</Text>
-        <Text style={styles.subtitle}>Update your account security credentials</Text>
-      </View>
-
-      <Card style={styles.card}>
-        <Card.Content>
-          <TextInput
-            label="Current Password"
-            value={oldPassword}
-            onChangeText={setOldPassword}
-            secureTextEntry
-            mode="outlined"
-            outlineColor={COLORS.inputBorder}
-            activeOutlineColor={COLORS.navy}
-            style={styles.input}
+    <AuthShell
+      showTabs={false}
+      eyebrow="ACCOUNT SECURITY"
+      title="Change Password"
+      subtitle="Update your Healix sign-in credentials safely"
+      onBackPress={() => router.back()}
+    >
+      <TextInput
+        label="Current Password"
+        value={oldPassword}
+        onChangeText={setOldPassword}
+        secureTextEntry={hideOld}
+        mode="outlined"
+        outlineColor={COLORS.inputBorder}
+        activeOutlineColor={COLORS.navy}
+        textColor={COLORS.textDark}
+        left={<TextInput.Icon icon="lock-outline" color={COLORS.textMuted} />}
+        right={
+          <TextInput.Icon
+            icon={hideOld ? 'eye-outline' : 'eye-off-outline'}
+            color={COLORS.textMuted}
+            onPress={() => setHideOld(!hideOld)}
           />
+        }
+        style={styles.input}
+      />
 
-          <TextInput
-            label="New Password"
-            value={newPassword}
-            onChangeText={setNewPassword}
-            secureTextEntry
-            placeholder="Min 8 chars, 1 number, 1 symbol"
-            mode="outlined"
-            outlineColor={COLORS.inputBorder}
-            activeOutlineColor={COLORS.navy}
-            style={styles.input}
+      <TextInput
+        label="New Password"
+        value={newPassword}
+        onChangeText={setNewPassword}
+        secureTextEntry={hideNew}
+        placeholder="Min 8 chars, 1 number, 1 symbol"
+        mode="outlined"
+        outlineColor={COLORS.inputBorder}
+        activeOutlineColor={COLORS.navy}
+        textColor={COLORS.textDark}
+        left={<TextInput.Icon icon="lock-plus-outline" color={COLORS.textMuted} />}
+        right={
+          <TextInput.Icon
+            icon={hideNew ? 'eye-outline' : 'eye-off-outline'}
+            color={COLORS.textMuted}
+            onPress={() => setHideNew(!hideNew)}
           />
+        }
+        style={styles.input}
+      />
 
-          <TextInput
-            label="Confirm New Password"
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            secureTextEntry
-            mode="outlined"
-            outlineColor={COLORS.inputBorder}
-            activeOutlineColor={COLORS.navy}
-            style={styles.input}
+      <TextInput
+        label="Confirm New Password"
+        value={confirmPassword}
+        onChangeText={setConfirmPassword}
+        secureTextEntry={hideConfirm}
+        mode="outlined"
+        outlineColor={COLORS.inputBorder}
+        activeOutlineColor={COLORS.navy}
+        textColor={COLORS.textDark}
+        left={<TextInput.Icon icon="lock-check-outline" color={COLORS.textMuted} />}
+        right={
+          <TextInput.Icon
+            icon={hideConfirm ? 'eye-outline' : 'eye-off-outline'}
+            color={COLORS.textMuted}
+            onPress={() => setHideConfirm(!hideConfirm)}
           />
+        }
+        style={styles.input}
+      />
 
-          <Button
-            mode="contained"
-            buttonColor={COLORS.navy}
-            textColor={COLORS.onAccent}
-            loading={isLoading}
-            disabled={isLoading || oldPassword.trim().length === 0 || newPassword.length === 0}
-            onPress={handleSubmit}
-            style={styles.btn}
-          >
-            Update Password
-          </Button>
+      <Button
+        mode="contained"
+        buttonColor={COLORS.navy}
+        textColor={COLORS.onAccent}
+        loading={isLoading}
+        disabled={isLoading || oldPassword.trim().length === 0 || newPassword.length === 0}
+        onPress={handleSubmit}
+        style={styles.btn}
+        contentStyle={{ paddingVertical: 6 }}
+        labelStyle={{ fontWeight: '700' }}
+      >
+        Update Password
+      </Button>
 
-          <Button
-            mode="outlined"
-            textColor={COLORS.textBody}
-            style={{ borderColor: COLORS.inputBorder, borderRadius: RADIUS.md, marginTop: 12 }}
-            onPress={() => router.back()}
-          >
-            Cancel
-          </Button>
-        </Card.Content>
-      </Card>
-    </ScrollView>
+      <Button
+        mode="outlined"
+        textColor={COLORS.textBody}
+        style={{ borderColor: COLORS.inputBorder, borderRadius: RADIUS.md, marginTop: 12 }}
+        onPress={() => router.back()}
+      >
+        Cancel
+      </Button>
+    </AuthShell>
   );
 }
 
-const createStyles = (COLORS: ThemeColors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.surface },
-  content: { flexGrow: 1, backgroundColor: COLORS.surface, paddingBottom: 32 },
-  hero: {
-    backgroundColor: COLORS.navyDark,
-    paddingTop: 48,
-    paddingBottom: 48,
-    paddingHorizontal: 24,
-    alignItems: 'center',
-    borderBottomLeftRadius: RADIUS.xl,
-    borderBottomRightRadius: RADIUS.xl,
-  },
-  eyebrow: { color: COLORS.accentBlue, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  title: { color: COLORS.headerText, fontSize: 26, fontWeight: '800', marginTop: 4 },
-  subtitle: { color: COLORS.inverseMuted, fontSize: 13.5, marginTop: 6, textAlign: 'center' },
-  card: {
-    marginHorizontal: SPACING.lg,
-    marginTop: -24,
-    backgroundColor: COLORS.surfaceCard,
-    borderRadius: RADIUS.xl,
-    borderWidth: 1,
-    borderColor: COLORS.inputBorder,
-  },
-  input: { backgroundColor: COLORS.surfaceCard, marginBottom: 14 },
-  btn: { borderRadius: RADIUS.md, paddingVertical: 4 },
-});
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
+    input: { backgroundColor: COLORS.surfaceCard, marginBottom: 14 },
+    btn: { borderRadius: RADIUS.md },
+  });
