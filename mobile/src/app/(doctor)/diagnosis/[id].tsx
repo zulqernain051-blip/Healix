@@ -2,7 +2,8 @@ import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 
 import { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { appAlert } from '../../../components/common/AppDialogs';
 import { Card, TextInput, Button, Divider, List } from 'react-native-paper';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCaseReview, useSubmitDiagnosis } from '../../../hooks/useDoctor';
@@ -33,7 +34,7 @@ export default function DiagnosisScreen() {
     setDescription(diag.description);
     setNotes(`[Correction of version ${diag.version}] `);
     setParentId(diag.id);
-    Alert.alert('Correction Mode Active', `Correcting Diagnosis: ${diag.code}. A new versioned audit entry will be generated.`);
+    appAlert('Correction Mode Active', `Correcting Diagnosis: ${diag.code}. A new versioned audit entry will be generated.`);
   };
 
   const handleClearCorrection = () => {
@@ -46,7 +47,7 @@ export default function DiagnosisScreen() {
   const handleSubmit = async () => {
     if (!caseId || !canEdit) return;
     if (code.trim().length === 0 || description.trim().length === 0) {
-      Alert.alert('Validation Error', 'ICD Code and Description are required.');
+      appAlert('Validation Error', 'ICD Code and Description are required.');
       return;
     }
 
@@ -61,10 +62,10 @@ export default function DiagnosisScreen() {
           parentId
         }
       });
-      Alert.alert('Success', parentId ? 'Correction version saved!' : 'Diagnosis appended to medical history');
+      appAlert('Success', parentId ? 'Correction version saved!' : 'Diagnosis appended to medical history');
       handleClearCorrection();
     } catch (err: any) {
-      Alert.alert('Error', err.message);
+      appAlert('Error', err.message);
     } finally {
       setSubmitting(false);
     }
