@@ -3,14 +3,14 @@ import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import { VisitCompletionPanel } from '../../../components/visits/VisitCompletionPanel';
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, SafeAreaView, StatusBar, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, Button, ActivityIndicator, TextInput, Switch } from 'react-native-paper';
 import { useLocalSearchParams } from 'expo-router';
 import QRCode from 'react-native-qrcode-svg';
-import { goBack } from '../../../utils/navigation';
 import { useVisitDetail, useQrToken, useConfirmArrival } from '../../../hooks/useVisits';
 import { VisitInfoCard } from '../../../components/visits/VisitInfoCard';
-import { VisitStatusBadge } from '../../../components/visits/VisitStatusBadge';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { visitsApi } from '../../../api/visits.api';
 import { SPACING, RADIUS } from '../../../theme';
 
@@ -31,10 +31,10 @@ export default function PatientVisitDetailScreen() {
 
   if (isLoading && !visit) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+        <ClinicalHeader showBack eyebrow="VISIT VERIFICATION" title="Visit Details" />
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={COLORS.emerald} />
+          <ActivityIndicator size="large" color={COLORS.navy} />
           <Text style={styles.loadingText}>Loading visit...</Text>
         </View>
       </SafeAreaView>
@@ -43,11 +43,11 @@ export default function PatientVisitDetailScreen() {
 
   if (error || !visit) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+        <ClinicalHeader showBack eyebrow="VISIT VERIFICATION" title="Visit Details" />
         <View style={styles.centered}>
           <Text style={styles.errorText}>{error ? (error as Error).message : 'Visit not found'}</Text>
-          <Button mode="text" textColor={COLORS.emerald} onPress={() => refetch()}>Retry</Button>
+          <Button mode="text" textColor={COLORS.primaryText} onPress={() => refetch()}>Retry</Button>
         </View>
       </SafeAreaView>
     );
@@ -56,16 +56,13 @@ export default function PatientVisitDetailScreen() {
   const isActive = visit.status === 'SCHEDULED' || visit.status === 'ACCEPTED';
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
-
-      <View style={styles.headerRow}>
-        <TouchableOpacity onPress={goBack} style={styles.backBtn}>
-          <Text style={styles.backIcon}>‹</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Visit Details</Text>
-        <View style={{ width: 40 }} />
-      </View>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+      <ClinicalHeader
+        showBack
+        eyebrow="VISIT CHECK-IN"
+        title="Visit Details"
+        subtitle={`Status: ${visit.status.replaceAll('_', ' ')}`}
+      />
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <VisitInfoCard visit={visit} />
@@ -88,7 +85,9 @@ export default function PatientVisitDetailScreen() {
                 <ActivityIndicator size="large" color={COLORS.emerald} />
               ) : qrData?.token ? (
                 <View style={styles.qrWrapper}>
-                  <QRCode value={qrData.token} size={200} color={COLORS.textMuted} backgroundColor={COLORS.surfaceCard} />
+                  <View style={{ backgroundColor: '#FFFFFF', padding: 12, borderRadius: RADIUS.md }}>
+                    <QRCode value={qrData.token} size={190} color="#0F172A" backgroundColor="#FFFFFF" />
+                  </View>
                   <Text style={styles.tokenPreview}>{qrData.token.substring(0, 16)}...</Text>
                 </View>
               ) : (
