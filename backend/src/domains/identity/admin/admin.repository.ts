@@ -123,7 +123,7 @@ export class AdminRepository {
     return prisma.nurse.findMany({
       where: status ? { verificationStatus: status } : {},
       include: {
-        user: { select: { id: true, fullName: true, email: true, phone: true, status: true, createdAt: true } },
+        user: { select: { id: true, fullName: true, email: true, phone: true, status: true, createdAt: true, documents: true } },
         score: true,
       },
       orderBy: { user: { createdAt: 'desc' } },
@@ -131,9 +131,29 @@ export class AdminRepository {
   }
 
   static async approveNurse(nurseId: string) {
-    return prisma.nurse.update({
-      where: { id: nurseId },
-      data: { verificationStatus: 'VERIFIED', verificationApprovedAt: new Date(), rejectionReason: null },
+    return prisma.$transaction(async tx => {
+      const updated = await tx.nurse.update({
+        where: { id: nurseId },
+        data: {
+          verificationStatus: 'VERIFIED',
+          verificationApprovedAt: new Date(),
+          rejectionReason: null,
+          revocationReason: null,
+        },
+      });
+      await tx.userDocument.updateMany({
+        where: { userId: updated.userId },
+        data: { verified: true, status: 'APPROVED', rejectionReason: null },
+      });
+      await tx.user.updateMany({
+        where: {
+          id: updated.userId,
+          status: 'PENDING_VERIFICATION',
+          OR: [{ emailVerificationRequired: false }, { emailVerifiedAt: { not: null } }],
+        },
+        data: { status: 'ACTIVE' },
+      });
+      return updated;
     });
   }
 
@@ -166,16 +186,36 @@ export class AdminRepository {
     return prisma.doctor.findMany({
       where: status ? { verificationStatus: status } : {},
       include: {
-        user: { select: { id: true, fullName: true, email: true, phone: true, status: true, createdAt: true } },
+        user: { select: { id: true, fullName: true, email: true, phone: true, status: true, createdAt: true, documents: true } },
       },
       orderBy: { user: { createdAt: 'desc' } },
     });
   }
 
   static async approveDoctor(doctorId: string) {
-    return prisma.doctor.update({
-      where: { id: doctorId },
-      data: { verificationStatus: 'VERIFIED', verificationApprovedAt: new Date(), rejectionReason: null },
+    return prisma.$transaction(async tx => {
+      const updated = await tx.doctor.update({
+        where: { id: doctorId },
+        data: {
+          verificationStatus: 'VERIFIED',
+          verificationApprovedAt: new Date(),
+          rejectionReason: null,
+          revocationReason: null,
+        },
+      });
+      await tx.userDocument.updateMany({
+        where: { userId: updated.userId },
+        data: { verified: true, status: 'APPROVED', rejectionReason: null },
+      });
+      await tx.user.updateMany({
+        where: {
+          id: updated.userId,
+          status: 'PENDING_VERIFICATION',
+          OR: [{ emailVerificationRequired: false }, { emailVerifiedAt: { not: null } }],
+        },
+        data: { status: 'ACTIVE' },
+      });
+      return updated;
     });
   }
 
@@ -195,6 +235,90 @@ export class AdminRepository {
     return prisma.doctor.update({
       where: { id: doctorId },
       data: { verificationStatus: 'REVOKED', revocationReason: reason },
+    });
+  }
+
+  // ─── PARAMEDIC CREDENTIAL MANAGEMENT ─────────────────────────────────────────
+  static async _attachParamedicAuditReasons(paramedics: any[]) {
+    if (!paramedics.length) return paramedics;
+    const logs = await prisma.adminAuditLog.findMany({
+      where: { entityType: 'PARAMEDIC', entityId: { in: paramedics.map(p => p.id) } },
+      orderBy: { createdAt: 'desc' },
+    });
+    const byEntity = new Map<string, any>();
+    for (const log of logs) {
+      if (log.entityId && !byEntity.has(log.entityId)) byEntity.set(log.entityId, log);
+    }
+    return paramedics.map(p => {
+      const log = byEntity.get(p.id);
+      const reason = log?.reason ?? null;
+      return {
+        ...p,
+        revocationReason: p.verificationStatus === 'REVOKED' || log?.action === 'PARAMEDIC_RESUBMITTED' ? reason : null,
+        rejectionReason: p.verificationStatus === 'REJECTED' ? reason : null,
+      };
+    });
+  }
+
+  static async findPendingParamedics() {
+    const rows = await prisma.paramedic.findMany({
+      where: { verificationStatus: 'PENDING' },
+      include: {
+        user: { select: { id: true, fullName: true, email: true, phone: true, status: true, createdAt: true, documents: true } },
+      },
+      orderBy: { user: { createdAt: 'asc' } },
+    });
+    return AdminRepository._attachParamedicAuditReasons(rows);
+  }
+
+  static async findAllParamedics(status?: string) {
+    const rows = await prisma.paramedic.findMany({
+      where: status ? { verificationStatus: status } : {},
+      include: {
+        user: { select: { id: true, fullName: true, email: true, phone: true, status: true, createdAt: true, documents: true } },
+      },
+      orderBy: { user: { createdAt: 'desc' } },
+    });
+    return AdminRepository._attachParamedicAuditReasons(rows);
+  }
+
+  static async approveParamedic(paramedicId: string) {
+    return prisma.$transaction(async tx => {
+      const updated = await tx.paramedic.update({
+        where: { id: paramedicId },
+        data: { verificationStatus: 'VERIFIED' },
+      });
+      await tx.userDocument.updateMany({
+        where: { userId: updated.userId },
+        data: { verified: true, status: 'APPROVED', rejectionReason: null },
+      });
+      await tx.user.updateMany({
+        where: {
+          id: updated.userId,
+          status: 'PENDING_VERIFICATION',
+          OR: [{ emailVerificationRequired: false }, { emailVerifiedAt: { not: null } }],
+        },
+        data: { status: 'ACTIVE' },
+      });
+      return updated;
+    });
+  }
+
+  static async rejectParamedic(paramedicId: string) {
+    return prisma.paramedic.update({
+      where: { id: paramedicId },
+      data: { verificationStatus: 'REJECTED' },
+    });
+  }
+
+  static async revokeParamedic(paramedicId: string) {
+    await prisma.ambulanceDispatch.updateMany({
+      where: { paramedicId, status: { in: ['PENDING', 'DISPATCHED'] } },
+      data: { paramedicId: null, status: 'PENDING' },
+    });
+    return prisma.paramedic.update({
+      where: { id: paramedicId },
+      data: { verificationStatus: 'REVOKED' },
     });
   }
 
