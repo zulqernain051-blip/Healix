@@ -9,6 +9,7 @@ import { Button, Card, Divider } from 'react-native-paper';
 import { useLocalSearchParams } from 'expo-router';
 import { goBack } from '../../../utils/navigation';
 import { useSubmitCarePlan, useCaseReview } from '../../../hooks/useDoctor';
+import { DateField } from '../../../components/common/DateTimeField';
 
 
 export default function CreateCarePlanScreen() {
@@ -123,7 +124,7 @@ export default function CreateCarePlanScreen() {
                   placeholderTextColor={COLORS.textMuted}
                   value={milestone.title}
                   onChangeText={(val) => updateMilestone(index, val)}
-                /><Text style={styles.label}>Target date (YYYY-MM-DD)</Text><TextInput style={styles.input} value={milestone.targetDate} onChangeText={targetDate => setMilestones(previous => previous.map((item,i) => i === index ? { ...item,targetDate } : item))} placeholder="YYYY-MM-DD"/>
+                /><View style={{ marginTop: 8 }}><DateField label="Target date (YYYY-MM-DD)" minDate={new Date().toISOString().split('T')[0]} value={milestone.targetDate} onChangeText={targetDate => setMilestones(previous => previous.map((item,i) => i === index ? { ...item,targetDate } : item))} /></View>
               </View>
               {milestones.length > 1 && (
                 <TouchableOpacity onPress={() => removeMilestone(index)} style={styles.removeBtn}>
@@ -161,7 +162,7 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
   sectionTitle: { color: COLORS.textDark, fontSize: 16, fontWeight: '600', marginBottom: 12 },
   card: { backgroundColor: COLORS.surfaceCard, marginBottom: 16, borderColor: COLORS.inputBorder, borderWidth: 1 },
   label: { color: COLORS.textBody, marginBottom: 6, fontSize: 14 },
-  input: { backgroundColor: COLORS.surface, color: COLORS.textDark, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: COLORS.inputBorder, marginBottom: 16 },
+  input: { backgroundColor: COLORS.surface, color: COLORS.textDark, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.inputBorder, marginBottom: 16 },
   milestoneRow: { flexDirection: 'row', alignItems: 'center' },
   removeBtn: { padding: 12, marginLeft: 8 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
