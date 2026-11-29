@@ -1,7 +1,9 @@
 import { AppThemeProvider, useAppTheme, usePaperTheme } from '../theme/ThemeProvider';
-import { Slot, useRouter, useSegments } from 'expo-router';
+import { Slot, useRouter, useSegments, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { Button, Text } from 'react-native-paper';
+import { SPACING } from '../theme';
 import { useAuthStore } from '../store/auth';
 import { Provider as PaperProvider } from 'react-native-paper';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -12,6 +14,17 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../lib/queryClient';
 import { AppDialogs } from '../components/common/AppDialogs';
 import { getAuthRedirect } from '../utils/authRouting';
+
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  const router = useRouter();
+  return <View style={{ flex: 1, justifyContent: 'center', padding: SPACING.xl, gap: SPACING.md }}
+    accessibilityLiveRegion="polite">
+    <Text variant="headlineSmall">This screen could not load</Text>
+    <Text>Try again or return to your dashboard.</Text>
+    <Button mode="contained" onPress={() => void retry()}>Try again</Button>
+    <Button onPress={() => { router.replace('/'); void retry(); }}>Return to dashboard</Button>
+  </View>;
+}
 
 export default function RootLayout() {
   return <AppThemeProvider><ThemedRootLayout /></AppThemeProvider>;
