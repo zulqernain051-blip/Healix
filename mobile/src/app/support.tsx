@@ -10,6 +10,7 @@ import * as Crypto from 'expo-crypto';
 import { useAuthStore } from '../store/auth';
 import { apiClient } from '../api/client';
 import { WorkflowPage, useFlowStyles } from '../components/common/WorkflowPage';
+import { DateField } from '../components/common/DateTimeField';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { RADIUS, SPACING, TYPOGRAPHY } from '../theme';
 
@@ -752,12 +753,12 @@ export default function SupportAndOperations() {
                     value={references[item.id] || ''}
                     onChangeText={text => setReferences({ ...references, [item.id]: text })}
                   />
-                  <TextInput
-                    {...inputProps}
-                    label="Actual completion time (ISO UTC)"
-                    placeholder="2026-10-06T09:00:00Z"
-                    value={dates[item.id] || ''}
-                    onChangeText={text => setDates({ ...dates, [item.id]: text })}
+                  <DateField
+                    label="Actual completion date (Calendar or ISO UTC)"
+                    placeholder="2026-10-06"
+                    value={(dates[item.id] || '').slice(0, 10)}
+                    onChangeText={ymd => setDates({ ...dates, [item.id]: ymd ? `${ymd}T12:00:00Z` : '' })}
+                    style={s.input}
                   />
                   <Button
                     mode="text"
