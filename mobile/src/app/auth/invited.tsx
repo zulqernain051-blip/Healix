@@ -1,31 +1,18 @@
-
-
-
 import { useState } from 'react';
-import { View } from 'react-native';
-import { Text, TextInput, Button } from 'react-native-paper';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Button, HelperText, TextInput } from 'react-native-paper';
+import { useAppTheme, useThemeValue } from '../../theme/ThemeProvider';
+import type { ThemeColors } from '../../theme';
+import { RADIUS } from '../../theme';
 import { authApi } from '../../api/auth.api';
 import { navigate } from '../../utils/navigation';
-import { WorkflowPage, useFlowStyles } from '../../components/common/WorkflowPage';
-import { useAppTheme } from '../../theme/ThemeProvider';
-
-const FIELD_META: Array<{
-  key: 'invitationToken' | 'email' | 'phone' | 'fullName' | 'password' | 'cnic' | 'professionalId';
-  label: string;
-  icon: string;
-}> = [
-  { key: 'invitationToken', label: 'Invitation token', icon: 'key-variant' },
-  { key: 'fullName', label: 'Full name', icon: 'account-outline' },
-  { key: 'email', label: 'Email address', icon: 'email-outline' },
-  { key: 'phone', label: 'Pakistan phone number (03XXXXXXXXX)', icon: 'phone-outline' },
-  { key: 'cnic', label: 'CNIC (XXXXX-XXXXXXX-X)', icon: 'card-account-details-outline' },
-  { key: 'professionalId', label: 'PMDC / PNC / Cert ID (clinicians only)', icon: 'shield-account-outline' },
-  { key: 'password', label: 'New Healix password', icon: 'lock-outline' },
-];
+import { AuthShell } from '../../components/auth/AuthShell';
 
 export default function InvitedRegistration() {
-  const s = useFlowStyles();
   const { colors: COLORS } = useAppTheme();
+  const styles = useThemeValue(createStyles);
+  const { width } = useWindowDimensions();
+  const isWide = width >= 820;
 
   const [fields, setFields] = useState({
     invitationToken: '',
@@ -36,6 +23,7 @@ export default function InvitedRegistration() {
     cnic: '',
     professionalId: '',
   });
+  const [secureTextEntry, setSecureTextEntry] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -53,52 +41,156 @@ export default function InvitedRegistration() {
         professionalId: fields.professionalId.trim() || undefined,
       });
       if (result.emailVerificationRequired) {
-        navigate('/auth/verify-otp', { emailOrPhone: fields.email.trim() });
+        navigate('/auth/verify-otp', { emailOrPhone: fields.email.trim(), ...(result.verificationEmailSent ? {} : { delivery: 'retry' }) });
       } else {
         navigate('/auth/login', { message: 'Account created. You can sign in now.' });
       }
     } catch (e: any) {
-      setError(e.message);
+      setError(e.message || 'Activation failed.');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <WorkflowPage title="Accept Healix Invitation" error={error}>
-      <View style={s.card}>
-        <Text style={s.subtitle}>CLINICIAN &amp; ADMIN ONBOARDING</Text>
-        <Text style={s.title}>Activate Invited Account</Text>
-        <Text style={s.body}>
-          Use the 7-day invitation token provided by your Healix administrator. Doctors and paramedics can sign in right after activating their account.
-        </Text>
-        {FIELD_META.map(({ key, label, icon }) => (
+    <AuthShell
+      activeTab="invited"
+      eyebrow="CLINICIAN & ADMIN ONBOARDING"
+      title="Accept Invitation"
+      subtitle="Activate your Doctor, Paramedic, or Administrator account using a 7-day token"
+      onBackPress={() => navigate('/auth/login')}
+    >
+      <TextInput
+        mode="outlined"
+        outlineColor={COLORS.inputBorder}
+        activeOutlineColor={COLORS.navy}
+        textColor={COLORS.textDark}
+        label="Invitation token"
+        value={fields.invitationToken}
+        onChangeText={v => setFields(f => ({ ...f, invitationToken: v }))}
+        autoCapitalize="none"
+        style={styles.input}
+        left={<TextInput.Icon icon="key-variant" color={COLORS.textMuted} />}
+      />
+
+      <View style={isWide ? styles.gridRow : undefined}>
+        <View style={isWide ? styles.gridCol : undefined}>
           <TextInput
-            key={key}
             mode="outlined"
             outlineColor={COLORS.inputBorder}
             activeOutlineColor={COLORS.navy}
             textColor={COLORS.textDark}
-            label={label}
-            value={fields[key]}
-            onChangeText={v => setFields(f => ({ ...f, [key]: v }))}
-            secureTextEntry={key === 'password'}
-            autoCapitalize={key === 'fullName' ? 'words' : 'none'}
-            style={s.input}
-            left={<TextInput.Icon icon={icon} />}
+            label="Full name"
+            value={fields.fullName}
+            onChangeText={v => setFields(f => ({ ...f, fullName: v }))}
+            autoCapitalize="words"
+            style={styles.input}
+            left={<TextInput.Icon icon="account-outline" color={COLORS.textMuted} />}
           />
-        ))}
-        <Button
-          mode="contained"
-          buttonColor={COLORS.navy}
-          textColor={COLORS.onAccent}
-          loading={busy}
-          disabled={busy || !fields.invitationToken.trim() || !fields.email.trim() || !fields.password}
-          onPress={() => void submit()}
-        >
-          Create Account
-        </Button>
+        </View>
+        <View style={isWide ? styles.gridCol : undefined}>
+          <TextInput
+            mode="outlined"
+            outlineColor={COLORS.inputBorder}
+            activeOutlineColor={COLORS.navy}
+            textColor={COLORS.textDark}
+            label="Phone (03XXXXXXXXX)"
+            value={fields.phone}
+            onChangeText={v => setFields(f => ({ ...f, phone: v }))}
+            keyboardType="phone-pad"
+            style={styles.input}
+            left={<TextInput.Icon icon="phone-outline" color={COLORS.textMuted} />}
+          />
+        </View>
       </View>
-    </WorkflowPage>
+
+      <TextInput
+        mode="outlined"
+        outlineColor={COLORS.inputBorder}
+        activeOutlineColor={COLORS.navy}
+        textColor={COLORS.textDark}
+        label="Invited email address"
+        value={fields.email}
+        onChangeText={v => setFields(f => ({ ...f, email: v }))}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        style={styles.input}
+        left={<TextInput.Icon icon="email-outline" color={COLORS.textMuted} />}
+      />
+
+      <View style={isWide ? styles.gridRow : undefined}>
+        <View style={isWide ? styles.gridCol : undefined}>
+          <TextInput
+            mode="outlined"
+            outlineColor={COLORS.inputBorder}
+            activeOutlineColor={COLORS.navy}
+            textColor={COLORS.textDark}
+            label="CNIC (XXXXX-XXXXXXX-X)"
+            value={fields.cnic}
+            onChangeText={v => setFields(f => ({ ...f, cnic: v }))}
+            style={styles.input}
+            left={<TextInput.Icon icon="card-account-details-outline" color={COLORS.textMuted} />}
+          />
+        </View>
+        <View style={isWide ? styles.gridCol : undefined}>
+          <TextInput
+            mode="outlined"
+            outlineColor={COLORS.inputBorder}
+            activeOutlineColor={COLORS.navy}
+            textColor={COLORS.textDark}
+            label="PMDC / PNC / Cert ID"
+            value={fields.professionalId}
+            onChangeText={v => setFields(f => ({ ...f, professionalId: v }))}
+            autoCapitalize="characters"
+            style={styles.input}
+            left={<TextInput.Icon icon="shield-account-outline" color={COLORS.textMuted} />}
+          />
+        </View>
+      </View>
+
+      <TextInput
+        mode="outlined"
+        outlineColor={COLORS.inputBorder}
+        activeOutlineColor={COLORS.navy}
+        textColor={COLORS.textDark}
+        label="New Healix password"
+        value={fields.password}
+        onChangeText={v => setFields(f => ({ ...f, password: v }))}
+        secureTextEntry={secureTextEntry}
+        style={styles.input}
+        left={<TextInput.Icon icon="lock-outline" color={COLORS.textMuted} />}
+        right={
+          <TextInput.Icon
+            icon={secureTextEntry ? 'eye-outline' : 'eye-off-outline'}
+            color={COLORS.textMuted}
+            onPress={() => setSecureTextEntry(!secureTextEntry)}
+          />
+        }
+      />
+
+      {!!error && <HelperText type="error" visible>{error}</HelperText>}
+
+      <Button
+        mode="contained"
+        buttonColor={COLORS.navy}
+        textColor={COLORS.onAccent}
+        loading={busy}
+        disabled={busy || !fields.invitationToken.trim() || !fields.email.trim() || !fields.password}
+        onPress={() => void submit()}
+        style={styles.btn}
+        contentStyle={{ paddingVertical: 6 }}
+        labelStyle={{ fontWeight: '700' }}
+      >
+        Activate &amp; Create Account
+      </Button>
+    </AuthShell>
   );
 }
+
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
+    gridRow: { flexDirection: 'row', gap: 10 },
+    gridCol: { flex: 1 },
+    input: { marginBottom: 10, backgroundColor: COLORS.surfaceCard },
+    btn: { marginTop: 8, borderRadius: RADIUS.md },
+  });
