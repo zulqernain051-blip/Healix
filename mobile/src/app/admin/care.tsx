@@ -55,7 +55,7 @@ export default function AdminCareOperations() {
           <Card.Content>
             <View style={styles.row}>
               <Text style={styles.cardTitle}>Req: {req?.id?.slice(0, 8) || 'N/A'}</Text>
-              <Chip style={styles.statusChip} textStyle={{ fontSize: 10, color: COLORS.navy, fontWeight: '700' }}>{req.status}</Chip>
+              <Chip style={styles.statusChip} textStyle={{ fontSize: 10, color: COLORS.primaryText, fontWeight: '700' }}>{req.status}</Chip>
             </View>
             <Text style={styles.cardSub}>Service: {(req as any).type || req.serviceType || 'Home Care'}</Text>
             <Text style={styles.cardSub}>Patient: {(req as any)?.patient?.user?.fullName || req?.patientId?.slice(0, 8) || 'N/A'}</Text>
@@ -73,7 +73,7 @@ export default function AdminCareOperations() {
           <Card.Content>
             <View style={styles.row}>
               <Text style={styles.cardTitle}>Offer: {off?.id?.slice(0, 8) || 'N/A'}</Text>
-              <Chip style={styles.statusChip} textStyle={{ fontSize: 10, color: COLORS.navy, fontWeight: '700' }}>{off.status}</Chip>
+              <Chip style={styles.statusChip} textStyle={{ fontSize: 10, color: COLORS.primaryText, fontWeight: '700' }}>{off.status}</Chip>
             </View>
             <Text style={styles.cardSub}>Nurse: {(off as any)?.nurse?.user?.fullName || (off as any)?.nurseId?.slice(0, 8) || off?.providerId?.slice(0, 8) || 'N/A'}</Text>
             <Text style={styles.cardSub}>Price: PKR {(off as any).price ?? off.amount ?? 'N/A'}{(off as any).priceType ? ` (${(off as any).priceType})` : ''}</Text>
@@ -90,7 +90,7 @@ export default function AdminCareOperations() {
           <Card.Content>
             <View style={styles.row}>
               <Text style={styles.cardTitle}>Contract: {con?.id?.slice(0, 8)}</Text>
-              <Chip style={styles.statusChip} textStyle={{ fontSize: 10, color: COLORS.navy, fontWeight: '700' }}>{con.status}</Chip>
+              <Chip style={styles.statusChip} textStyle={{ fontSize: 10, color: COLORS.primaryText, fontWeight: '700' }}>{con.status}</Chip>
             </View>
             <Text style={styles.cardSub}>Nurse: {(con as any)?.nurse?.user?.fullName || (con as any)?.nurseId?.slice(0, 8) || con?.providerId?.slice(0, 8) || 'N/A'}</Text>
             <Text style={styles.cardSub}>Patient: {(con as any)?.patient?.user?.fullName || con?.patientId?.slice(0, 8) || 'N/A'}</Text>
@@ -107,7 +107,7 @@ export default function AdminCareOperations() {
           <Card.Content>
             <View style={styles.row}>
               <Text style={styles.cardTitle}>Visit: {vis?.id?.slice(0, 8) || 'N/A'}</Text>
-              <Chip style={styles.statusChip} textStyle={{ fontSize: 10, color: COLORS.navy, fontWeight: '700' }}>{vis.status}</Chip>
+              <Chip style={styles.statusChip} textStyle={{ fontSize: 10, color: COLORS.primaryText, fontWeight: '700' }}>{vis.status}</Chip>
             </View>
             <Text style={styles.cardSub}>Contract ID: {(vis as any)?.sourceContractId?.slice(0, 8) || vis?.contractId?.slice(0, 8) || 'N/A'}</Text>
             <Text style={styles.cardSub}>Patient: {(vis as any)?.request?.patient?.user?.fullName || 'N/A'} · Nurse: {(vis as any)?.nurse?.user?.fullName || 'N/A'}</Text>
