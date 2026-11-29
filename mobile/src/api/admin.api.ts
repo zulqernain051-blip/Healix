@@ -28,7 +28,7 @@ export const adminApi = {
 
   getPendingDoctors: () => apiClient.get<AdminDoctor[]>('/admin/doctors/pending'),
 
-  createDoctor: (data: any) => apiClient.post('/admin/users/doctor', data),
+  createDoctor: (data: any) => apiClient.post<{ verificationEmailSent: boolean }>('/admin/users/doctor', data),
   createParamedic: (data: any) => apiClient.post('/admin/users/paramedic', data),
   inviteUser: (data: { email?: string; phone?: string; role: 'DOCTOR' | 'PARAMEDIC' }) => apiClient.post('/admin/users/invite', data),
 
@@ -40,6 +40,19 @@ export const adminApi = {
 
   revokeDoctor: (doctorId: string, reason: string) =>
     apiClient.put(`/admin/doctors/${doctorId}/revoke`, { reason }),
+
+  getParamedicCredentials: () => apiClient.get<any[]>('/admin/paramedics'),
+
+  getPendingParamedics: () => apiClient.get<any[]>('/admin/paramedics/pending'),
+
+  approveParamedic: (paramedicId: string) =>
+    apiClient.put(`/admin/paramedics/${paramedicId}/approve`, {}),
+
+  rejectParamedic: (paramedicId: string, reason: string) =>
+    apiClient.put(`/admin/paramedics/${paramedicId}/reject`, { reason }),
+
+  revokeParamedic: (paramedicId: string, reason: string) =>
+    apiClient.put(`/admin/paramedics/${paramedicId}/revoke`, { reason }),
 
   getAuditLogs: () => apiClient.get<AuditLog[]>('/admin/audit-logs'),
 
