@@ -7,12 +7,12 @@ import {
   View,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from 'react-native-paper';
 import { navigate } from '../../../utils/navigation';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../../theme';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 
 export default function HealthRecordsScreen() {
   const { dark: isDarkTheme } = useAppTheme();
@@ -89,14 +89,14 @@ export default function HealthRecordsScreen() {
   ];
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+      <ClinicalHeader
+        eyebrow="ELECTRONIC HEALTH VAULT"
+        title="Medical Records"
+        subtitle="Clinical outcomes, vitals trends, prescriptions &amp; risk history"
+        roundedBottom
+      />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <Text style={styles.headerTitle}>Health Vault Records</Text>
-        </View>
 
         {/* Record Cards List */}
         <View style={styles.cardList}>
