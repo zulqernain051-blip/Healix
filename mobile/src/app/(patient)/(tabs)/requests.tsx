@@ -1,7 +1,8 @@
 import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import { useState, useMemo } from 'react';
-import { StyleSheet, View, ScrollView, SafeAreaView, StatusBar, RefreshControl, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, Button } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { navigate } from '../../../utils/navigation';
@@ -9,6 +10,7 @@ import { useAuthStore } from '../../../store/auth';
 import { useCareRequests } from '../../../hooks/useCareRequests';
 import { useCaregivers } from '../../../hooks/useHealth';
 import { RADIUS, SPACING, TYPOGRAPHY } from '../../../theme';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 
 import { CareTeamRow, CareTeamMember } from '../../../components/patient/CareTeamRow';
 import { CareJourneyCard } from '../../../components/patient/CareJourneyCard';
@@ -108,8 +110,24 @@ export default function RequestsScreen() {
   const displayedRequests = activeSegment === 'UPCOMING' ? upcomingRequests : pastRequests;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+      <ClinicalHeader
+        eyebrow="CARE COORDINATION"
+        title="Care Requests"
+        subtitle="Track active nursing visits, bids &amp; contracts"
+        roundedBottom
+        rightSlot={
+          <Button
+            mode="contained"
+            compact
+            buttonColor={COLORS.headerAvatarBg}
+            textColor={COLORS.headerText}
+            onPress={() => navigate('/(patient)/requests/new')}
+          >
+            + New
+          </Button>
+        }
+      />
 
       <ScrollView
         style={styles.scrollView}
@@ -124,10 +142,6 @@ export default function RequestsScreen() {
           />
         }
       >
-        {/* Header: Subtitle & Context */}
-        <View style={styles.header}>
-          <Text style={styles.headerSubtitle}>Requests, visits & agreements</Text>
-        </View>
 
         {/* Your Care Team */}
         <CareTeamRow
