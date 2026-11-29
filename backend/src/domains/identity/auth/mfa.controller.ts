@@ -27,6 +27,6 @@ export const disableMfaController = asyncHandler(async (req: Request, res: Respo
 export const verifyMfaLoginController = asyncHandler(async (req: Request, res: Response) => {
   const deviceInfo = req.headers['user-agent'] || 'Unknown Device';
   const ipAddress = req.ip || req.socket.remoteAddress;
-  const result = await MfaLoginService.verifyMfaLogin(req.body.emailOrPhone, req.body.code, deviceInfo, ipAddress as string);
+  const result = await MfaLoginService.verifyMfaLogin(req.body.emailOrPhone, req.body.code, deviceInfo, ipAddress as string, req.body.portalRole);
   return sendSuccessResponse(res, 'MFA login successful', result, 200);
 });
