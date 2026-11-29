@@ -14,15 +14,16 @@ export const errorHandler = (
   err: any,
   _req: Request,
   res: Response,
-  _next: NextFunction
+  next: NextFunction
 ) => {
+  if (res.headersSent) return next(err);
   // Map Prisma database exceptions to AppErrors first
   const mappedErr = mapPrismaError(err);
   
   const statusCode = mappedErr.statusCode || 500;
   
   // Log error message and stack trace to Winston logger
-  logger.error(`${mappedErr.message} \nStack: ${mappedErr.stack}`);
+  logger.error(`${err.code ? `[${err.code}] ` : ''}${mappedErr.message} \nStack: ${mappedErr.stack}`);
 
   // 1. Handle custom operational errors (AppError)
   if (mappedErr instanceof AppError) {
