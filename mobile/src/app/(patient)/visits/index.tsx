@@ -2,12 +2,14 @@
 import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import { useState, useMemo } from 'react';
-import { StyleSheet, View, ScrollView, SafeAreaView, RefreshControl, StatusBar, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, ActivityIndicator } from 'react-native-paper';
 import { navigate } from '../../../utils/navigation';
 import { useAuthStore } from '../../../store/auth';
 import { useCareRequests } from '../../../hooks/useCareRequests';
 import { VisitStatusBadge } from '../../../components/visits/VisitStatusBadge';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { SPACING, RADIUS } from '../../../theme';
 
 /**
@@ -41,12 +43,14 @@ export default function PatientVisitsScreen() {
   }, [requests]);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
-      <View style={styles.headerBox}>
-        <Text style={styles.headerTitle}>My Visits</Text>
-        <Text style={styles.headerSub}>Track your care visits</Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <ClinicalHeader
+        showBack
+        eyebrow="CARE VISITS"
+        title="My Visits"
+        subtitle="Track scheduled check-ins &amp; QR verification"
+        roundedBottom
+      />
 
       <ScrollView
         style={styles.scroll}
@@ -107,12 +111,9 @@ export default function PatientVisitsScreen() {
 }
 
 const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
-  headerBox: { padding: 20, paddingBottom: 24 },
-  headerTitle: { color: COLORS.textDark, fontSize: 24, fontWeight: '800' },
-  headerSub: { color: COLORS.emerald, fontSize: 14, marginTop: 6, fontWeight: '600' },
-  scroll: { flex: 1, backgroundColor: COLORS.surfaceCard, borderTopLeftRadius: 30, borderTopRightRadius: 30, overflow: 'hidden' },
-  scrollContent: { padding: 20, paddingBottom: 40, paddingTop: 24 },
+  container: { flex: 1, backgroundColor: COLORS.surface },
+  scroll: { flex: 1, backgroundColor: COLORS.surface },
+  scrollContent: { padding: 20, paddingBottom: 40, paddingTop: 20 },
   centered: { alignItems: 'center', paddingTop: 60 },
   mutedText: { color: COLORS.textBody, fontSize: 13, textAlign: 'center', marginTop: 4 },
   emptyTitle: { color: COLORS.textMuted, fontSize: 18, fontWeight: '700' },
