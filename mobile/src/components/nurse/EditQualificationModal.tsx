@@ -108,7 +108,7 @@ export function EditQualificationModal({ visible, onClose, nurseId }: Props) {
 
 const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
   modalOverlay: { flex: 1, backgroundColor: COLORS.modalBackdrop, justifyContent: 'center', padding: SPACING.md },
-  modalContent: { backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.lg, padding: SPACING.lg },
+  modalContent: { width: '100%', maxWidth: 500, alignSelf: 'center', backgroundColor: COLORS.surfaceCard, borderRadius: 0, padding: SPACING.lg },
   modalTitle: { ...TYPOGRAPHY.h3, marginBottom: SPACING.md, color: COLORS.text },
   input: { marginBottom: SPACING.sm, backgroundColor: COLORS.surfaceCard },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: SPACING.md, gap: SPACING.sm },
