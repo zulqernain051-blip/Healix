@@ -4,9 +4,11 @@ import { ScrollView, View, TouchableOpacity, StyleSheet, StatusBar, ActivityIndi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Text } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../../store/auth';
 import { authApi } from '../../../api/auth.api';
+import { apiClient } from '../../../api/client';
+import { useDoctorVerification } from '../../../hooks/useDoctor';
 import { navigate } from '../../../utils/navigation';
 import { AppearanceSettings, ThemeToggleButton } from '../../../components/common/AppearanceSettings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../../theme';
@@ -17,8 +19,16 @@ export default function DoctorProfileScreen() {
 
   const { user, logout } = useAuthStore();
   const profile = useQuery({ queryKey: ['doctor', 'profile', user?.id], queryFn: authApi.getMe });
+  const consultationAvailability = useMutation({
+    mutationFn: (available: boolean) => apiClient.put('/care-network/availability', { available }),
+    onSuccess: () => profile.refetch(),
+  });
+  const verification = useDoctorVerification();
   const current = profile.data || user;
   const doctor = profile.data?.doctor;
+  const vStatus = verification.data?.verificationStatus || doctor?.verificationStatus || 'PENDING';
+  const isVerifiedDoc = vStatus === 'VERIFIED';
+  const isRevokedDoc = vStatus === 'REVOKED' || vStatus === 'REJECTED';
 
   const initials = (current?.fullName || 'Dr')
     .split(' ')
@@ -35,10 +45,13 @@ export default function DoctorProfileScreen() {
     bg: string;
     fg: string;
   }> = [
+    { title: 'PMDC Verification & Documents', sub: 'License proof, revocation appeals & status', path: '/(doctor)/verification', icon: 'shield-checkmark-outline', bg: isRevokedDoc ? COLORS.redLight : COLORS.emeraldLight, fg: isRevokedDoc ? COLORS.red : COLORS.emerald },
     { title: 'Review Patient Cases', sub: 'High-risk clinical queue & escalations', path: '/(doctor)/(tabs)/home', icon: 'medkit-outline', bg: COLORS.blueLight, fg: COLORS.navy },
     { title: 'Emergency Dispatches & Admissions', sub: 'Ambulance tracking & hospital capacity', path: '/(doctor)/emergency', icon: 'medical-outline', bg: COLORS.redLight, fg: COLORS.red },
     { title: 'Clinical Messages', sub: 'Communicate with nurses & patients', path: '/(doctor)/(tabs)/messages', icon: 'chatbubbles-outline', bg: COLORS.emeraldLight, fg: COLORS.emerald },
     { title: 'Analytics & Reports', sub: 'View clinical review metrics & CSV export', path: '/analytics', icon: 'analytics-outline', bg: COLORS.purpleLight, fg: COLORS.purple },
+    { title: 'Account Details', sub: 'Email, phone and account security', path: '/account', icon: 'person-circle-outline', bg: COLORS.blueLight, fg: COLORS.primaryText },
+    { title: 'Care Contacts', sub: 'Contact your assigned patients and nurses', path: '/care-contacts', icon: 'people-outline', bg: COLORS.blueLight, fg: COLORS.primaryText },
     { title: 'Change Password', sub: 'Update account password', path: '/auth/change-password', icon: 'lock-closed-outline', bg: COLORS.surfaceMuted, fg: COLORS.textDark },
     { title: 'Two-Step Verification', sub: 'Email OTP sign-in protection', path: '/auth/security', icon: 'shield-checkmark-outline', bg: COLORS.emeraldLight, fg: COLORS.emerald },
   ];
@@ -67,17 +80,17 @@ export default function DoctorProfileScreen() {
             <View style={styles.badgeRow}>
               <View style={styles.heroPill}>
                 <Ionicons
-                  name={doctor?.verificationStatus === 'VERIFIED' ? 'checkmark-circle' : 'time-outline'}
+                  name={isVerifiedDoc ? 'checkmark-circle' : isRevokedDoc ? 'alert-circle' : 'time-outline'}
                   size={14}
-                  color={doctor?.verificationStatus === 'VERIFIED' ? COLORS.emerald : COLORS.amber}
+                  color={isVerifiedDoc ? COLORS.emerald : isRevokedDoc ? COLORS.red : COLORS.amber}
                 />
                 <Text style={styles.heroPillText}>
-                  {doctor?.verificationStatus || current?.status || 'ACTIVE'}
+                  {vStatus}
                 </Text>
               </View>
-              {doctor?.pmdcNumber && (
+              {(verification.data?.pmdcNumber || doctor?.pmdcNumber) && (
                 <View style={styles.heroPill}>
-                  <Text style={styles.heroPillText}>PMDC: {doctor.pmdcNumber}</Text>
+                  <Text style={styles.heroPillText}>PMDC: {verification.data?.pmdcNumber || doctor?.pmdcNumber}</Text>
                 </View>
               )}
             </View>
@@ -89,6 +102,40 @@ export default function DoctorProfileScreen() {
         </View>
 
         <View style={styles.body}>
+          {!isVerifiedDoc && (
+            <View style={{
+              backgroundColor: isRevokedDoc ? COLORS.redLight : COLORS.amberLight,
+              borderColor: isRevokedDoc ? COLORS.red : COLORS.amber,
+              borderWidth: 1,
+              borderRadius: RADIUS.lg,
+              padding: SPACING.md,
+              gap: 6,
+            }}>
+              <Text style={{ color: isRevokedDoc ? COLORS.red : COLORS.amber, fontWeight: '800', fontSize: 13.5 }}>
+                {vStatus === 'REVOKED'
+                  ? 'PMDC Credentials Revoked'
+                  : vStatus === 'REJECTED'
+                    ? 'PMDC Verification Rejected'
+                    : 'PMDC Verification Pending Admin Review'}
+              </Text>
+              {!!(verification.data?.revocationReason || verification.data?.rejectionReason) && (
+                <Text style={{ color: COLORS.textDark, fontSize: 12.5 }}>
+                  Reason: {verification.data?.revocationReason || verification.data?.rejectionReason}
+                </Text>
+              )}
+              <Button
+                mode="contained"
+                buttonColor={COLORS.navy}
+                textColor={COLORS.onAccent}
+                compact
+                onPress={() => navigate('/(doctor)/verification')}
+                style={{ alignSelf: 'flex-start', marginTop: 4 }}
+              >
+                Re-Verify PMDC &amp; Upload Documents
+              </Button>
+            </View>
+          )}
+
           {/* Credentials Card */}
           <View style={styles.card}>
             <Text style={styles.cardEyebrow}>PRACTICE &amp; CREDENTIALS</Text>
@@ -132,6 +179,11 @@ export default function DoctorProfileScreen() {
               </View>
             )}
             {!!doctor?.bio && <Text style={styles.bodyText}>{doctor.bio}</Text>}
+            {isVerifiedDoc && doctor && <Button mode="outlined" icon="doctor" loading={consultationAvailability.isPending}
+              disabled={consultationAvailability.isPending} onPress={() => consultationAvailability.mutate(!doctor.emergencyAvailable)}>
+              {doctor.emergencyAvailable ? 'Stop Accepting Nurse Consultations' : 'Accept Nurse Consultations'}
+            </Button>}
+            {consultationAvailability.error && <Text accessibilityRole="alert" style={styles.error}>{consultationAvailability.error.message}</Text>}
           </View>
 
           {/* Dark / Light Appearance Card */}
