@@ -1,38 +1,39 @@
-import { PropsWithChildren } from 'react';
+import { PropsWithChildren, type ComponentRef, type Ref } from 'react';
 import { ScrollView, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Appbar, Text, Button, ActivityIndicator, PaperProvider } from 'react-native-paper';
-import { goBack } from '../../utils/navigation';
+import { Text, Button, ActivityIndicator, PaperProvider } from 'react-native-paper';
 import { ThemeColors, SPACING, RADIUS, TYPOGRAPHY } from '../../theme';
 import { useAppTheme, usePaperTheme, useThemeValue } from '../../theme/ThemeProvider';
-import { ThemeToggleButton } from './AppearanceSettings';
+import { ClinicalHeader } from './ClinicalHeader';
 
 export const useWorkflowTheme = usePaperTheme;
 
 export function WorkflowPage({
   title,
+  eyebrow = 'HEALIX CLINICAL WORKSPACE',
+  subtitle,
   children,
   loading,
   error,
   retry,
-}: PropsWithChildren<{ title: string; loading?: boolean; error?: string; retry?: () => void }>) {
+  scrollRef,
+}: PropsWithChildren<{
+  title: string;
+  eyebrow?: string;
+  subtitle?: string;
+  loading?: boolean;
+  error?: string;
+  retry?: () => void;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+}>) {
   const { colors: COLORS } = useAppTheme();
   const flowStyles = useFlowStyles();
   const workflowTheme = useWorkflowTheme();
   return (
     <PaperProvider theme={workflowTheme}>
       <SafeAreaView style={flowStyles.page} edges={['left', 'right', 'bottom']}>
-        <Appbar.Header style={{ backgroundColor: COLORS.navyDark }}>
-          <Appbar.BackAction onPress={goBack} color={COLORS.headerText} />
-          <Appbar.Content
-            title={title}
-            titleStyle={{ color: COLORS.headerText, fontWeight: '800', fontSize: 18 }}
-          />
-          <View style={{ marginRight: SPACING.sm }}>
-            <ThemeToggleButton compact inverse />
-          </View>
-        </Appbar.Header>
-        <ScrollView contentContainerStyle={flowStyles.content} keyboardShouldPersistTaps="handled">
+        <ClinicalHeader title={title} eyebrow={eyebrow} subtitle={subtitle} showBack />
+        <ScrollView ref={scrollRef} contentContainerStyle={flowStyles.content} keyboardShouldPersistTaps="handled">
           {loading && <ActivityIndicator color={COLORS.primaryText} style={{ marginVertical: SPACING.md }} />}
           {!!error && (
             <View style={flowStyles.errorBanner}>
