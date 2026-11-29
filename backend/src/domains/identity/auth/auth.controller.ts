@@ -53,7 +53,7 @@ export const loginController = asyncHandler(async (req: Request, res: Response) 
 });
 
 export const googleLoginController = asyncHandler(async (req: Request, res: Response) => {
-  const result = await AuthService.loginWithGoogle(req.body.credential, req.headers['user-agent'] || 'Unknown Device', req.ip || req.socket.remoteAddress);
+  const result = await AuthService.loginWithGoogle(req.body.credential, req.headers['user-agent'] || 'Unknown Device', req.ip || req.socket.remoteAddress, req.body.portalRole);
   return sendSuccessResponse(res, 'Google login successful.', result, 200);
 });
 
@@ -86,9 +86,11 @@ export const getMeController = asyncHandler(async (req: Request, res: Response) 
     mfaEnabled: user.mfaEnabled,
     patientId: user.patient?.id,
     nurseId: user.nurse?.id,
+    nurse: user.nurse ? { id: user.nurse.id, pncNumber: user.nurse.pncNumber, verificationStatus: user.nurse.verificationStatus, rejectionReason: user.nurse.rejectionReason, revocationReason: user.nurse.revocationReason } : undefined,
     doctorId: user.doctor?.id,
     doctor: user.doctor ? { pmdcNumber: user.doctor.pmdcNumber, verificationStatus: user.doctor.verificationStatus, bio: user.doctor.bio, emergencyAvailable: user.doctor.emergencyAvailable, isProfessional: user.doctor.isProfessional } : undefined,
     paramedicId: user.paramedic?.id,
+    paramedic: user.paramedic ? { id: user.paramedic.id, certificationNumber: user.paramedic.certificationNumber, verificationStatus: user.paramedic.verificationStatus } : undefined,
     adminId: user.admin?.id
   }, 200);
 });
