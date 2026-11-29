@@ -205,13 +205,14 @@ export class ClinicalRepository {
   }
 
   public static async findPatientMedicalHistory(patientId: string) {
-    return prisma.patient.findUnique({
+    const [history, recentCheckups] = await Promise.all([prisma.patient.findUnique({
       where: { id: patientId },
       select: {
         chronicConditions: true,
         allergies: true,
         medications: true,
         diagnoses: {
+          orderBy: { diagnosedAt: 'desc' },
           include: {
             doctor: {
               select: {
@@ -225,7 +226,17 @@ export class ClinicalRepository {
           }
         }
       }
-    });
+    }), prisma.visit.findMany({
+      where: { request: { patientId }, status: 'COMPLETED', completedAt: { not: null } },
+      orderBy: { completedAt: 'desc' },
+      take: 20,
+      select: {
+        id: true, completedAt: true, request: { select: { type: true } },
+        nurse: { select: { user: { select: { fullName: true } } } },
+        doctor: { select: { user: { select: { fullName: true } } } },
+      },
+    })]);
+    return history ? { ...history, recentCheckups } : null;
   }
 
   public static async addChronicCondition(
