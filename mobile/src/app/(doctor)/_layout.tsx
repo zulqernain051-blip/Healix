@@ -8,6 +8,7 @@ import { Text, Avatar, Provider as PaperProvider } from 'react-native-paper';
 import { useAuthStore } from '../../store/auth';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../theme';
 import { Ionicons } from '@expo/vector-icons';
+import { ThemeToggleButton } from '../../components/common/AppearanceSettings';
 
 function DoctorRootLayout() {
   const { colors: COLORS } = useAppTheme();
@@ -24,6 +25,7 @@ function DoctorRootLayout() {
       { name: 'Case Queue', path: '/(doctor)/(tabs)/home', icon: 'medkit-outline' },
       { name: 'Messages & Consults', path: '/(doctor)/(tabs)/messages', icon: 'chatbubbles-outline' },
       { name: 'Emergency Transport', path: '/(doctor)/emergency', icon: 'car-outline' },
+      { name: 'PMDC Verification', path: '/(doctor)/verification', icon: 'shield-checkmark-outline' },
       { name: 'Profile & PMDC', path: '/(doctor)/(tabs)/profile', icon: 'person-outline' },
     ];
 
@@ -66,7 +68,8 @@ function DoctorRootLayout() {
           </View>
 
           <View style={styles.sidebarFooter}>
-            <Text style={styles.encryptionNotice}>Healix clinical workspace</Text>
+            <ThemeToggleButton compact inverse />
+            <Text style={styles.encryptionNotice}>Doctor portal</Text>
           </View>
         </View>
 
@@ -78,6 +81,7 @@ function DoctorRootLayout() {
             <Stack.Screen name="careplan" />
             <Stack.Screen name="diagnosis" />
             <Stack.Screen name="reviews" />
+            <Stack.Screen name="verification" />
           </Stack>
         </View>
       </View>
@@ -92,6 +96,7 @@ function DoctorRootLayout() {
       <Stack.Screen name="careplan" />
       <Stack.Screen name="diagnosis" />
       <Stack.Screen name="reviews" />
+      <Stack.Screen name="verification" />
     </Stack>
   );
 }
@@ -101,19 +106,19 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
   sidebar: { width: 250, backgroundColor: COLORS.navyDark, borderRightWidth: 1, borderRightColor: COLORS.inputBorder, paddingVertical: SPACING.xl, paddingHorizontal: SPACING.md, justifyContent: 'space-between' },
   sidebarHeader: { marginBottom: SPACING.xl, paddingHorizontal: SPACING.sm },
   brandTitle: { ...TYPOGRAPHY.h2, color: COLORS.headerText, fontWeight: 'bold', letterSpacing: -0.5 },
-  brandSub: { marginTop: 2 },
-  sidebarProfile: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md, backgroundColor: COLORS.navy, borderRadius: RADIUS.md, marginBottom: SPACING.xl, borderWidth: 0.5, borderColor: COLORS.navy },
+  brandSub: { color: COLORS.inverseMuted, marginTop: 2 },
+  sidebarProfile: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md, backgroundColor: COLORS.headerAvatarBg, borderRadius: RADIUS.md, marginBottom: SPACING.xl, borderWidth: 1, borderColor: COLORS.headerAvatarBg },
   avatarBg: { backgroundColor: COLORS.navy },
   profileTextWrap: { marginLeft: SPACING.sm, flex: 1 },
   sidebarProfileName: { color: COLORS.headerText, fontSize: TYPOGRAPHY.sizes.sm, fontWeight: 'bold' },
-  sidebarProfileRole: { color: COLORS.headerText, fontSize: 10, marginTop: 2 },
+  sidebarProfileRole: { color: COLORS.accentBlue, fontSize: 11, marginTop: 2, fontWeight: '600' },
   navMenu: { flex: 1, gap: SPACING.xs },
   sidebarNavItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACING.md, paddingHorizontal: SPACING.md, borderRadius: RADIUS.sm, backgroundColor: COLORS.transparent },
   sidebarNavItemActive: { backgroundColor: COLORS.navy },
-  sidebarNavLabel: { color: COLORS.headerText, fontSize: TYPOGRAPHY.sizes.sm, fontWeight: '500', marginLeft: SPACING.sm },
+  sidebarNavLabel: { color: COLORS.inverseMuted, fontSize: TYPOGRAPHY.sizes.sm, fontWeight: '500', marginLeft: SPACING.sm },
   sidebarNavLabelActive: { color: COLORS.headerText, fontWeight: 'bold' },
-  sidebarFooter: { borderTopWidth: 1, borderTopColor: COLORS.glassBorder, paddingTop: SPACING.md },
-  encryptionNotice: { color: COLORS.headerText, fontSize: 11, textAlign: 'center' },
+  sidebarFooter: { borderTopWidth: 1, borderTopColor: COLORS.headerAvatarBg, paddingTop: SPACING.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  encryptionNotice: { color: COLORS.inverseMuted, fontSize: 11 },
   webContent: { flex: 1, backgroundColor: COLORS.surface },
 }));
 
