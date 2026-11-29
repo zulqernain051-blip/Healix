@@ -114,6 +114,22 @@ export function useUploadDocument() {
   });
 }
 
+export function useResubmitNurseVerification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ nurseId, data }: { nurseId: string; data: { pncNumber?: string; licenseNumber?: string; note?: string } }) =>
+      nurseApi.resubmitVerification(nurseId, data),
+    onSuccess: async (_, { nurseId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['nurse', nurseId, 'verification'] }),
+        queryClient.invalidateQueries({ queryKey: ['nurse', nurseId, 'profile'] }),
+      ]);
+      const { useAuthStore } = require('../store/auth');
+      await useAuthStore.getState().loadUser();
+    },
+  });
+}
+
 export function useAddAvailability() {
   const queryClient = useQueryClient();
   return useMutation({
