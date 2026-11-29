@@ -1,8 +1,8 @@
 import { useAppTheme, useThemeValue } from '../../theme/ThemeProvider';
 import type { ThemeColors } from '../../theme';
 
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, StatusBar, Platform } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, Divider, Button } from 'react-native-paper';
 import { navigate } from '../../utils/navigation';
 import { useAuthStore } from '../../store/auth';
@@ -14,6 +14,8 @@ export default function AdminDashboard() {
   const { dark: isDarkTheme } = useAppTheme();
   const { colors: COLORS } = useAppTheme();
   const styles = useThemeValue(createStyles);
+  const insets = useSafeAreaInsets();
+  const topPad = Platform.OS === 'web' ? SPACING.lg : Math.max(insets.top, StatusBar.currentHeight ?? 24) + SPACING.sm;
 
   const { user, logout } = useAuthStore();
   const { data: stats } = useAdminStats();
@@ -23,11 +25,11 @@ export default function AdminDashboard() {
   const pendingDoctors: any[] = Array.isArray(pendingDoctorsRaw) ? pendingDoctorsRaw : (pendingDoctorsRaw as any)?.users || [];
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
       <StatusBar barStyle="light-content" />
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         {/* Clinical Navy Header */}
-        <View style={styles.headerBanner}>
+        <View style={[styles.headerBanner, { paddingTop: topPad }]}>
           <View style={styles.headerRow}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.eyebrow}>HEALIX GOVERNANCE · {user?.fullName || 'ADMIN'}</Text>
@@ -43,6 +45,10 @@ export default function AdminDashboard() {
           </View>
 
           <View style={styles.quickActionRow}>
+            <Button mode="contained" buttonColor={COLORS.headerAvatarBg} textColor={COLORS.headerText}
+              onPress={() => navigate('/account')} style={styles.quickBtn} compact>
+              My Profile
+            </Button>
             <Button
               mode="contained"
               buttonColor={COLORS.headerAvatarBg}
