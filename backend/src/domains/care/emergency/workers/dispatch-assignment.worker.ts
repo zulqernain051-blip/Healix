@@ -3,6 +3,7 @@ import { logger } from '../../../../common/utils/logger';
 import { EmergencyRepository } from '../emergency.repository';
 import { ResourceAssignmentService } from '../resource-assignment.service';
 import { ACTIVE_DISPATCH_STATUSES } from '../emergency.validation';
+import { firstKnownLocation } from '../distance';
 
 /**
  * A dispatch only gets a paramedic and an ambulance when it is created. If none was free at
@@ -14,7 +15,13 @@ export class DispatchAssignmentWorker {
     const waiting = await prisma.ambulanceDispatch.findMany({
       where: { status: { in: ACTIVE_DISPATCH_STATUSES }, OR: [{ paramedicId: null }, { ambulanceId: null }] },
       orderBy: { dispatchedAt: 'asc' },
-      select: { id: true, paramedicId: true, ambulanceId: true },
+      select: {
+        id: true, paramedicId: true, ambulanceId: true, patient: { select: { latitude: true, longitude: true } },
+        emergencyEvent: { select: { visit: { select: {
+          request: { select: { latitude: true, longitude: true } },
+          verifications: { where: { method: 'GPS', result: true }, orderBy: { verifiedAt: 'desc' }, take: 1, select: { latitude: true, longitude: true } },
+        } } } },
+      },
       take: 20,
     });
 
@@ -22,8 +29,12 @@ export class DispatchAssignmentWorker {
     for (const dispatch of waiting) {
       try {
         if (!dispatch.ambulanceId) {
-          const vehicle = await EmergencyRepository.findAvailableAmbulance();
-          if (vehicle) { await ResourceAssignmentService.assignVehicle(dispatch.id, vehicle.id); assigned++; }
+          const visit = dispatch.emergencyEvent?.visit;
+          const pickup = firstKnownLocation(visit?.request, visit?.verifications[0], dispatch.patient);
+          const vehicle = await EmergencyRepository.findAvailableAmbulance(undefined, pickup);
+          if (!vehicle) continue;
+          await ResourceAssignmentService.assignVehicle(dispatch.id, vehicle.id);
+          assigned++;
         }
         if (!dispatch.paramedicId) {
           const paramedic = await EmergencyRepository.findLowestWorkloadParamedic();
