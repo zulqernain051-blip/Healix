@@ -123,21 +123,21 @@ export const getMedicalHistoryController = asyncHandler(async (req: Request, res
 
 export const addChronicConditionController = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
-  await checkOwnership(req, id);
+  await AssertPatientAccessUseCase.writeMedicalHistory(id, (req as any).user);
   const result = await addChronicConditionUseCase.execute(id, req.body);
   return sendSuccessResponse(res, 'Chronic condition added successfully.', result, HTTP_STATUS.CREATED);
 });
 
 export const addAllergyController = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
-  await checkOwnership(req, id);
+  await AssertPatientAccessUseCase.writeMedicalHistory(id, (req as any).user);
   const result = await addAllergyUseCase.execute(id, req.body);
   return sendSuccessResponse(res, 'Allergy added successfully.', result, HTTP_STATUS.CREATED);
 });
 
 export const addMedicationController = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
-  await checkOwnership(req, id);
+  await AssertPatientAccessUseCase.writeMedicalHistory(id, (req as any).user);
   const result = await addMedicationUseCase.execute(id, req.body);
   return sendSuccessResponse(res, 'Medication added successfully.', result, HTTP_STATUS.CREATED);
 });
