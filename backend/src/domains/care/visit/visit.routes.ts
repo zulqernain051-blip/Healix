@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import offlineClinicalRouter from './offline-clinical.routes';
 import visitEvidenceRouter from './visit-evidence.routes';
+import visitCoordinationRouter from './visit-coordination.routes';
 import { protect } from '../../../common/middleware/authMiddleware';
 import { VisitController } from './visit.controller';
 
@@ -13,6 +14,7 @@ const router = Router();
 router.use(protect);
 router.use(offlineClinicalRouter);
 router.use(visitEvidenceRouter);
+router.use(visitCoordinationRouter);
 
 router.post('/visits/:visitId/accept', asyncHandler(async (req, res) => {
   const nurseId = (req as any).user?.nurse?.id;
