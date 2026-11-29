@@ -1,13 +1,14 @@
 
 
 
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { View, ScrollView } from 'react-native';
-import { Text, TextInput, Button } from 'react-native-paper';
+import { Text, Button } from 'react-native-paper';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/auth';
 import { apiClient } from '../api/client';
 import { WorkflowPage, useFlowStyles } from '../components/common/WorkflowPage';
+import { DateField } from '../components/common/DateTimeField';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { downloadPrivateFile } from '../utils/fileTransfer';
 import { RADIUS, SPACING } from '../theme';
@@ -28,7 +29,11 @@ export default function Analytics() {
   const [to, setTo] = useState('');
   const [period, setPeriod] = useState('');
   const [error, setError] = useState('');
+  const [filterError, setFilterError] = useState('');
   const [exporting, setExporting] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const resultsPosition = useRef<number | null>(null);
+  const today = new Date().toISOString().slice(0, 10);
 
   const actor = useAuthStore(state => state.user);
   const admin = actor?.role === 'ADMIN';
@@ -45,17 +50,39 @@ export default function Analytics() {
   const records = useQuery({
     queryKey: ['analytics', actor?.id, period],
     queryFn: () => apiClient.get<Report>('/analytics/overview' + period),
+    enabled: !!actor?.id,
+    retry: false,
   });
 
-  const apply = () =>
-    setPeriod(
-      '?' +
-        new URLSearchParams({
-          ...(from ? { from } : {}),
-          ...(to ? { to } : {}),
-          ...(admin && staffUserId ? { staffUserId } : {}),
-        }).toString()
-    );
+  const apply = () => {
+    const start = from.trim();
+    const end = to.trim();
+    const validDate = (value: string) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
+      new Date(value).toISOString().slice(0, 10) === value;
+    if ((start && !validDate(start)) || (end && !validDate(end))) {
+      setFilterError('Enter valid dates in YYYY-MM-DD format or use the calendar.');
+      return;
+    }
+    const endDate = end || today;
+    if (endDate > today || (start && (start > endDate || Date.parse(endDate) - Date.parse(start) > 365 * 86400000))) {
+      setFilterError('Choose dates in order, ending today or earlier, with a range of up to 366 days.');
+      return;
+    }
+    setFilterError('');
+    setError('');
+    const params = new URLSearchParams();
+    if (start) params.set('from', start);
+    if (end) params.set('to', end);
+    if (admin && staffUserId) params.set('staffUserId', staffUserId);
+    const query = params.toString();
+    const next = query ? '?' + query : '';
+    if (next === period) void records.refetch();
+    else setPeriod(next);
+    if (resultsPosition.current != null) {
+      scrollRef.current?.scrollTo({ y: resultsPosition.current, animated: true });
+    }
+  };
 
   const download = async () => {
     setExporting(true);
@@ -69,45 +96,41 @@ export default function Analytics() {
     }
   };
 
-  const inputProps = {
-    mode: 'outlined' as const,
-    outlineColor: COLORS.inputBorder,
-    activeOutlineColor: COLORS.navy,
-    textColor: COLORS.textDark,
-    style: s.input,
-  };
-
   return (
     <WorkflowPage
       title="Analytics & Reports"
-      loading={records.isLoading}
-      error={error || records.error?.message}
-      retry={() => void records.refetch()}
+      scrollRef={scrollRef}
     >
       <View style={s.card}>
         <Text style={s.subtitle}>DATE RANGE FILTER (UTC)</Text>
         <Text style={s.title}>Reporting Period</Text>
-        <Text style={s.body}>Choose a period of up to 366 days, then apply filters or export CSV.</Text>
-        <TextInput
-          {...inputProps}
+        <Text style={s.body}>Choose a period of up to 366 days. Apply Period opens the report below.</Text>
+        <DateField
           label="From Date (YYYY-MM-DD, optional)"
           placeholder="2026-01-01"
           value={from}
           onChangeText={setFrom}
+          maxDate={today}
+          style={s.input}
         />
-        <TextInput
-          {...inputProps}
+        <DateField
           label="To Date (YYYY-MM-DD, optional)"
           placeholder="2026-12-31"
           value={to}
+          minDate={from || undefined}
+          maxDate={today}
           onChangeText={setTo}
+          style={s.input}
         />
+        {!!filterError && <Text accessibilityRole="alert" style={{ color: COLORS.red }}>{filterError}</Text>}
         <View style={s.row}>
           <Button
             mode="contained"
             buttonColor={COLORS.navy}
             textColor={COLORS.onAccent}
             onPress={apply}
+            loading={records.isFetching}
+            disabled={records.isFetching}
           >
             Apply Period
           </Button>
@@ -115,7 +138,7 @@ export default function Analytics() {
             mode="outlined"
             textColor={COLORS.primaryText}
             icon="download-outline"
-            disabled={exporting || !records.data}
+            disabled={exporting || records.isFetching || !records.data}
             loading={exporting}
             onPress={() => void download()}
           >
@@ -183,17 +206,28 @@ export default function Analytics() {
         </View>
       )}
 
-      {records.data && (
-        <Text style={[s.body, { fontWeight: '700' }]}>
-          Active Window: {records.data.period.from} &ndash; {records.data.period.to} ({records.data.role})
-        </Text>
-      )}
+      <View style={s.card} onLayout={event => { resultsPosition.current = event.nativeEvent.layout.y; }}>
+        <Text accessibilityRole="header" style={s.title}>Report results</Text>
+        <View accessibilityLiveRegion="polite">
+          {records.isFetching ? (
+            <Text style={s.body}>Loading report…</Text>
+          ) : records.error ? (
+            <>
+              <Text accessibilityRole="alert" style={[s.body, { color: COLORS.red }]}>{records.error.message}</Text>
+              <Button mode="outlined" onPress={() => void records.refetch()}>Retry report</Button>
+            </>
+          ) : records.data ? (
+            <Text style={s.body}>{records.data.period.from} – {records.data.period.to} · {records.data.period.timezone}</Text>
+          ) : null}
+          {!!error && <Text accessibilityRole="alert" style={[s.body, { color: COLORS.red }]}>{error}</Text>}
+        </View>
+      </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm }}>
         {records.data?.metrics.map(item => (
           <View key={item.label} style={[s.card, { width: '48%', padding: SPACING.md }]}>
             <Text style={{ color: COLORS.textMuted, fontSize: 11.5, fontWeight: '700' }}>{item.label}</Text>
-            <Text style={{ color: COLORS.navy, fontSize: 20, fontWeight: '800', marginTop: 4 }}>
+            <Text style={{ color: COLORS.primaryText, fontSize: 20, fontWeight: '800', marginTop: 4 }}>
               {item.value == null ? '—' : `${item.value} ${item.unit}`}
             </Text>
           </View>
