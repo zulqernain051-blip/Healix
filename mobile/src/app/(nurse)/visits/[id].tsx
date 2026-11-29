@@ -4,13 +4,17 @@ import type { ThemeColors } from '../../../theme';
 import { VisitCompletionPanel } from '../../../components/visits/VisitCompletionPanel';
 import { appAlert } from '../../../components/common/AppDialogs';
 import { useState, useCallback, useEffect } from 'react';
-import { View, ScrollView, StyleSheet, SafeAreaView, StatusBar, Alert, TextInput, TouchableOpacity, Platform } from 'react-native';
+import { View, ScrollView, StyleSheet, TextInput, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, Button, ActivityIndicator } from 'react-native-paper';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { goBack } from '../../../utils/navigation';
+import { navigate } from '../../../utils/navigation';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
+import { messagesApi } from '../../../api/messages.api';
 import { useVisitDetail, useCompleteVisit, useSaveVisitNotes } from '../../../hooks/useVisits';
 import { VisitInfoCard } from '../../../components/visits/VisitInfoCard';
 import { VisitActionPanel } from '../../../components/visits/VisitActionPanel';
+import { VisitCoordinationPanel } from '../../../components/visits/VisitCoordinationPanel';
 import { QrScanner } from '../../../components/visits/verification/QrScanner';
 import { GpsVerification } from '../../../components/visits/verification/GpsVerification';
 import { ManualVerification } from '../../../components/visits/verification/ManualVerification';
@@ -117,13 +121,12 @@ export default function NurseVisitDetailScreen() {
     }
   };
 
-  // â”€â”€â”€ Loading / Error States â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   if (isLoading && !visit) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+        <ClinicalHeader showBack eyebrow="VISIT EXECUTION CONSOLE" title="Visit Details" />
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={COLORS.emerald} />
+          <ActivityIndicator size="large" color={COLORS.navy} />
           <Text style={styles.loadingText}>Loading visit details...</Text>
         </View>
       </SafeAreaView>
@@ -132,39 +135,53 @@ export default function NurseVisitDetailScreen() {
 
   if (error || !visit) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+        <ClinicalHeader showBack eyebrow="VISIT EXECUTION CONSOLE" title="Visit Details" />
         <View style={styles.centered}>
           <Text style={styles.errorText}>{error ? (error as Error).message : 'Visit not found'}</Text>
-          <Button mode="text" textColor={COLORS.emerald} onPress={() => refetch()}>Retry</Button>
+          <Button mode="text" textColor={COLORS.primaryText} onPress={() => refetch()}>Retry</Button>
         </View>
       </SafeAreaView>
     );
   }
 
-  // â”€â”€â”€ Verification Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // Verification Panel
   if (activePanel === 'qr') {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+        <ClinicalHeader showBack eyebrow="QR PATIENT CHECK-IN" title="Scan Patient QR" />
         <QrScanner visitId={visitId} onSuccess={handleVerificationSuccess} onCancel={() => setActivePanel('verify')} />
       </SafeAreaView>
     );
   }
 
-  // â”€â”€â”€ Main Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+  const patientObj: any = (visit as any)?.request?.patient;
+  const patientProfileId: string = patientObj?.id || '';
+  const patientUserId: string = patientObj?.user?.id || '';
+  const patientFullName: string = patientObj?.user?.fullName || 'Patient';
 
-      {/* Header */}
-      <View style={styles.headerRow}>
-        <TouchableOpacity onPress={goBack} style={styles.backBtn}>
-          <Text style={styles.backIcon}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Visit Details</Text>
-        <View style={{ width: 40 }} />
-      </View>
+  const handleMessagePatient = async () => {
+    if (!patientUserId) return;
+    try {
+      const thread: any = await messagesApi.getOrCreateThread(patientUserId);
+      const threadId = thread?.id || thread?.data?.id;
+      if (threadId) {
+        navigate('/(nurse)/messages/chat', { threadId, name: patientFullName, role: 'PATIENT' });
+      }
+    } catch (e: any) {
+      appAlert('Chat Unavailable', e.message || 'Unable to open chat with patient.');
+    }
+  };
+
+  // Main Render
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+      <ClinicalHeader
+        showBack
+        eyebrow="VISIT EXECUTION CONSOLE"
+        title="Visit Details"
+        subtitle={`${patientFullName} · ${visit.status.replaceAll('_', ' ')}`}
+      />
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {!!actionError && <Text style={{ color: COLORS.red }}>{actionError}</Text>}
@@ -172,6 +189,65 @@ export default function NurseVisitDetailScreen() {
         {/* Visit Info */}
         <VisitInfoCard visit={visit} />
         <VisitCompletionPanel visit={visit} onChanged={refetch} />
+
+        {/* Bedside Care Toolkit (FYP Screen 9.3) */}
+        {!!patientProfileId && (
+          <View style={styles.notesCard}>
+            <Text style={styles.notesTitle}>Bedside Care Toolkit</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <Button
+                mode="outlined"
+                compact
+                icon="account-heart-outline"
+                textColor={COLORS.primaryText}
+                onPress={() => navigate(`/(nurse)/patients/${patientProfileId}`)}
+              >
+                Patient Chart
+              </Button>
+              <Button
+                mode="outlined"
+                compact
+                icon="clipboard-list-outline"
+                textColor={COLORS.primaryText}
+                onPress={() => navigate('/care-plans', { patientId: patientProfileId })}
+              >
+                Care Plan
+              </Button>
+              <Button
+                mode="outlined"
+                compact
+                icon="pill"
+                textColor={COLORS.primaryText}
+                onPress={() => navigate('/adherence', { patientId: patientProfileId })}
+              >
+                e-MAR / Doses
+              </Button>
+              <Button
+                mode="contained"
+                compact
+                buttonColor={COLORS.navy}
+                textColor={COLORS.onAccent}
+                icon="brain"
+                onPress={() =>
+                  navigate('/(nurse)/visits/risk-assess', { visitId, patientId: patientProfileId })
+                }
+              >
+                Run AI Risk Fusion
+              </Button>
+              {!!patientUserId && (
+                <Button
+                  mode="outlined"
+                  compact
+                  icon="chat-outline"
+                  textColor={COLORS.emerald}
+                  onPress={() => void handleMessagePatient()}
+                >
+                  Message Patient
+                </Button>
+              )}
+            </View>
+          </View>
+        )}
 
         {/* Verification Selector (when in verify mode) */}
         {activePanel === 'verify' && (visit.status === 'SCHEDULED' || visit.status === 'ACCEPTED') && (
@@ -222,6 +298,8 @@ export default function NurseVisitDetailScreen() {
             isCompleting={completeVisit.isPending}
           />
         )}
+
+        {activePanel === 'none' && visit.status === 'IN_PROGRESS' && <VisitCoordinationPanel visitId={visitId} />}
 
         {/* Notes Section */}
         {['SCHEDULED', 'ACCEPTED', 'IN_PROGRESS'].includes(visit.status) && (
