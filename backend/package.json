@@ -13,6 +13,7 @@
     "admin:reset": "tsx scripts/database/reset-admin.ts",
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
+    "db:prepare": "prisma db execute --schema prisma/schema.prisma --file prisma/care-coordination.sql",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio"
   },
