@@ -5,6 +5,7 @@ import { View, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'r
 import { Text, Card, Chip, Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useCareRequests } from '../../../hooks/useCareRequests';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../../theme';
 import { CareRequestResponse } from '../../../types/care';
 
@@ -103,21 +104,34 @@ export default function PatientMarketplaceScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerRow}>
-        <Button onPress={() => router.push('/(patient)/marketplace/favorites' as any)}>Favorites</Button>
-        <View style={styles.headerTextWrap}>
-          <Text style={styles.title}>Marketplace</Text>
-          <Text style={styles.subtitle}>Review offers from nurses</Text>
-        </View>
-        <Button 
-          mode="outlined" 
-          onPress={() => router.push('/(patient)/marketplace/contracts' as any)}
-          textColor={COLORS.primaryText}
-          style={styles.contractsBtn}
-        >
-          Contracts
-        </Button>
-      </View>
+      <ClinicalHeader
+        showBack
+        eyebrow="CARE MARKETPLACE"
+        title="Marketplace"
+        subtitle="Compare bids &amp; select a verified PNC nurse"
+        rightSlot={
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Button
+              mode="contained"
+              compact
+              buttonColor={COLORS.headerAvatarBg}
+              textColor={COLORS.headerText}
+              onPress={() => router.push('/(patient)/marketplace/favorites' as any)}
+            >
+              Saved
+            </Button>
+            <Button
+              mode="contained"
+              compact
+              buttonColor={COLORS.headerAvatarBg}
+              textColor={COLORS.headerText}
+              onPress={() => router.push('/(patient)/marketplace/contracts' as any)}
+            >
+              Contracts
+            </Button>
+          </View>
+        }
+      />
 
       <FlatList
         data={marketplaceRequests}
