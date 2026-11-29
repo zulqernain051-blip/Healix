@@ -98,8 +98,14 @@ export default function PatientContractDetailScreen() {
       />
       { ['PENDING_APPROVAL','ACTIVE'].includes(contract.status) && <TextInput mode="outlined" label="Reason (only needed to reject or cancel)" multiline maxLength={2000} value={reason} onChangeText={setReason} textColor={COLORS.textDark} style={{ marginTop: SPACING.lg }} /> }
       {contract.status === 'ACTIVE' && <View style={styles.infoBox}>
-        <Text style={styles.infoValue}>Both parties approved. Your visit is being prepared and should appear in My Visits shortly.</Text>
+        <Text style={styles.infoValue}>{contract.careRequest?.recurringPattern
+          ? `Follow-up plan · ${contract.careRequest.recurringPattern.frequency.toLowerCase()} · ${contract.careRequest.recurringPattern.occurrencesRemaining} visits remaining.`
+          : 'Your visit details and check-in code are available under My Visits.'}</Text>
         <Button onPress={() => navigate('/(patient)/visits')}>Open my visits and QR code</Button>
+      </View>}
+      {contract.status === 'COMPLETED' && <View style={styles.infoBox}>
+        <Text style={styles.infoValue}>Your scheduled care is complete. You can still review your visit and check its payment details.</Text>
+        <Button onPress={() => navigate('/(patient)/visits')}>Review my visits</Button>
       </View>}
       {['PENDING_APPROVAL','ACTIVE'].includes(contract.status) && <Button disabled={cancelContract.isPending || approveContract.isPending || rejectContract.isPending} onPress={handleCancel}>Cancel contract</Button>}
       <ContractHistory contract={contract} />
