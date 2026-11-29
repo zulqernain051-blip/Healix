@@ -2,7 +2,8 @@ import { useAppTheme, useThemeValue, usePaperTheme } from '../../theme/ThemeProv
 import type { ThemeColors } from '../../theme';
 import { useEffect, useState } from 'react';
 import { ScrollView, View, StyleSheet, Linking, TouchableOpacity } from 'react-native';
-import { Appbar, Button, Card, Chip, Dialog, Portal, Text, TextInput, ActivityIndicator, Provider as PaperProvider, Avatar } from 'react-native-paper';
+import { Button, Card, Chip, Portal, Text, TextInput, ActivityIndicator, Provider as PaperProvider, Avatar } from 'react-native-paper';
+import { ClinicalDialog as Dialog } from '../common/ClinicalDialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,14 +12,24 @@ import { emergencyApi, Ambulance } from '../../api/emergency.api';
 import { ClinicalDecisionForm } from '../doctor/ClinicalDecisionForm';
 import { apiClient } from '../../api/client';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../theme';
-import { goBack, navigate } from '../../utils/navigation';
-import { AppearanceSettings, ThemeToggleButton } from '../common/AppearanceSettings';
+import { navigate } from '../../utils/navigation';
+import { AppearanceSettings } from '../common/AppearanceSettings';
+import { ClinicalHeader } from '../common/ClinicalHeader';
 
 const nextStatus: Record<string, string[]> = {
   PENDING: ['DISPATCHED', 'CANCELLED'],
   DISPATCHED: ['EN_ROUTE', 'ARRIVED', 'CANCELLED'],
   EN_ROUTE: ['ARRIVED', 'CANCELLED'],
   ARRIVED: ['COMPLETED', 'CANCELLED'],
+};
+const dispatchStages = ['PENDING', 'DISPATCHED', 'EN_ROUTE', 'ARRIVED', 'COMPLETED'];
+const dispatchLabels: Record<string, string> = {
+  PENDING: 'Awaiting dispatch', DISPATCHED: 'Dispatched', EN_ROUTE: 'En route',
+  ARRIVED: 'Arrived', COMPLETED: 'Completed', CANCELLED: 'Cancelled',
+};
+const dispatchActions: Record<string, string> = {
+  DISPATCHED: 'Confirm dispatch', EN_ROUTE: 'Mark en route', ARRIVED: 'Mark arrived',
+  COMPLETED: 'Complete dispatch', CANCELLED: 'Cancel dispatch',
 };
 
 export function EmergencyWorkspace({ fleet = false }: { fleet?: boolean }) {
@@ -35,6 +46,13 @@ export function EmergencyWorkspace({ fleet = false }: { fleet?: boolean }) {
 
   const dispatches = useQuery({ queryKey: ['emergency', 'dispatches', user?.id], queryFn: emergencyApi.list, refetchInterval: 5000 });
   const vehicles = useQuery({ queryKey: ['emergency', 'fleet'], queryFn: emergencyApi.fleet, enabled: admin, refetchInterval: 10000 });
+  const paramedicVerification = useQuery({
+    queryKey: ['paramedic', 'verification', user?.id],
+    queryFn: () => apiClient.get<any>('/paramedics/me/verification'),
+    enabled: isParamedic,
+  });
+  const paramedicStatus = paramedicVerification.data?.verificationStatus || 'VERIFIED';
+  const isParamedicRevoked = isParamedic && (paramedicStatus === 'REVOKED' || paramedicStatus === 'REJECTED');
   const paramedics = useQuery({ queryKey: ['emergency', 'paramedics'], queryFn: () => apiClient.get<any>('/admin/users?role=PARAMEDIC&limit=100'), enabled: admin });
   const events = useQuery({ queryKey: ['emergency', 'events', user?.id], queryFn: () => apiClient.get<any[]>('/emergency/events'), enabled: role === 'DOCTOR', refetchInterval: 5000 });
 
@@ -137,23 +155,32 @@ export function EmergencyWorkspace({ fleet = false }: { fleet?: boolean }) {
   return (
     <PaperProvider theme={paperTheme}>
       <View style={styles.root}>
-        <Appbar.Header style={styles.header}>
-          {!isParamedic && <Appbar.BackAction onPress={goBack} color={COLORS.headerText} />}
-          <Appbar.Content
-            title={fleet ? 'Ambulance Fleet' : isParamedic ? 'Paramedic Dispatch Console' : 'Emergency Dispatches'}
-            titleStyle={{ color: COLORS.headerText, fontWeight: '800', fontSize: 18 }}
-          />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 6 }}>
-            <ThemeToggleButton compact inverse />
-            {isParamedic && (
-              <Appbar.Action
-                icon={showSettingsDrawer ? 'close' : 'cog-outline'}
+        <ClinicalHeader
+          showBack={!isParamedic}
+          eyebrow={fleet ? 'AMBULANCE FLEET' : isParamedic ? 'PARAMEDIC RESPONDER' : 'EMERGENCY RESPONSE'}
+          title={fleet ? 'Ambulance Fleet' : isParamedic ? 'Paramedic Dispatch Console' : 'Emergency Dispatches'}
+          rightSlot={
+            isParamedic ? (
+              <TouchableOpacity
                 onPress={() => setShowSettingsDrawer(prev => !prev)}
-                color={COLORS.headerText}
-              />
-            )}
-          </View>
-        </Appbar.Header>
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: COLORS.headerAvatarBg,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons
+                  name={showSettingsDrawer ? 'close' : 'settings-outline'}
+                  size={18}
+                  color={COLORS.headerText}
+                />
+              </TouchableOpacity>
+            ) : undefined
+          }
+        />
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {/* Paramedic Command & Profile Banner */}
@@ -201,6 +228,45 @@ export function EmergencyWorkspace({ fleet = false }: { fleet?: boolean }) {
             </View>
           )}
 
+          {/* Paramedic Non-Verified / Revoked Banner */}
+          {isParamedic && paramedicVerification.data && paramedicStatus !== 'VERIFIED' && (
+            <Card
+              style={[
+                styles.card,
+                {
+                  borderColor: isParamedicRevoked ? COLORS.red : COLORS.amber,
+                  borderWidth: 1.5,
+                  backgroundColor: isParamedicRevoked ? COLORS.redLight : COLORS.amberLight,
+                },
+              ]}
+            >
+              <Card.Content style={{ gap: 8 }}>
+                <Text style={{ color: isParamedicRevoked ? COLORS.red : COLORS.amber, fontWeight: '800', fontSize: 14 }}>
+                  {paramedicStatus === 'REVOKED'
+                    ? 'EMT Credentials Revoked — Re-Verification Required'
+                    : paramedicStatus === 'REJECTED'
+                      ? 'EMT Verification Rejected — Action Needed'
+                      : 'EMT Verification Pending Admin Review'}
+                </Text>
+                {!!(paramedicVerification.data?.revocationReason || paramedicVerification.data?.rejectionReason) && (
+                  <Text style={{ color: COLORS.textDark, fontSize: 12.5 }}>
+                    Reason: {paramedicVerification.data?.revocationReason || paramedicVerification.data?.rejectionReason}
+                  </Text>
+                )}
+                <Button
+                  mode="contained"
+                  buttonColor={COLORS.navy}
+                  textColor={COLORS.onAccent}
+                  compact
+                  onPress={() => navigate('/(paramedic)/verification')}
+                  style={{ alignSelf: 'flex-start' }}
+                >
+                  Re-Verify EMT &amp; Upload Documents
+                </Button>
+              </Card.Content>
+            </Card>
+          )}
+
           {/* Expandable Profile, Appearance & Account Security Panel (Paramedic) */}
           {isParamedic && showSettingsDrawer && (
             <View style={{ gap: SPACING.md }}>
@@ -213,6 +279,17 @@ export function EmergencyWorkspace({ fleet = false }: { fleet?: boolean }) {
                     Status: {(user?.status || 'ACTIVE').replaceAll('_', ' ')} · Paramedic Emergency Portal
                   </Text>
                   <View style={styles.actionRow}>
+                    <Button mode="outlined" textColor={COLORS.primaryText} icon="account-outline"
+                      onPress={() => navigate('/account')}>My Profile</Button>
+                    <Button
+                      mode="contained"
+                      buttonColor={COLORS.emeraldFill}
+                      textColor={COLORS.onAccent}
+                      icon="shield-check-outline"
+                      onPress={() => navigate('/(paramedic)/verification')}
+                    >
+                      EMT Verification ({paramedicStatus})
+                    </Button>
                     <Button
                       mode="contained"
                       buttonColor={COLORS.navy}
@@ -385,6 +462,7 @@ export function EmergencyWorkspace({ fleet = false }: { fleet?: boolean }) {
 
           {dispatches.data?.map(d => {
             const active = !!nextStatus[d.status];
+            const stage = dispatchStages.indexOf(d.status);
             const stale = !d.locationUpdatedAt || Date.now() - Date.parse(d.locationUpdatedAt) > 120000;
             const elapsed = Math.floor((Date.now() - Date.parse(d.etaUpdatedAt || d.dispatchedAt)) / 60000);
             const remainingEta = active ? Math.max(0, d.etaMinutes - elapsed) : 0;
@@ -419,10 +497,23 @@ export function EmergencyWorkspace({ fleet = false }: { fleet?: boolean }) {
                           fontWeight: '800',
                         }}
                       >
-                        {d.status}
+                        {dispatchLabels[d.status] || d.status}
                       </Text>
                     </View>
                   </View>
+
+                  {isParamedic && stage >= 0 && (
+                    <View accessibilityRole="progressbar" accessibilityLabel="Dispatch progress"
+                      accessibilityValue={{ min: 1, now: stage + 1, max: dispatchStages.length, text: dispatchLabels[d.status] }}>
+                      <Text style={styles.bodyText}>Stage {stage + 1} of {dispatchStages.length} · {dispatchLabels[d.status]}</Text>
+                      <View style={{ flexDirection: 'row', gap: SPACING.xs, marginTop: SPACING.xs }}>
+                        {dispatchStages.map((key, index) => (
+                          <View key={key} style={{ flex: 1, height: SPACING.xs, borderRadius: RADIUS.xs,
+                            backgroundColor: index === stage ? COLORS.primaryText : index < stage ? COLORS.emeraldFill : COLORS.inputBorder }} />
+                        ))}
+                      </View>
+                    </View>
+                  )}
 
                   <View style={styles.metaGrid}>
                     <View style={styles.metaBox}>
@@ -457,6 +548,20 @@ export function EmergencyWorkspace({ fleet = false }: { fleet?: boolean }) {
 
                   {!!d.notes && <Text style={styles.bodyText}>Notes: {d.notes}</Text>}
 
+                  {!readOnly && !!d.patient?.user?.phone && (
+                    <View style={styles.row}>
+                      <Button
+                        mode="outlined"
+                        compact
+                        icon="phone-outline"
+                        textColor={COLORS.emerald}
+                        onPress={() => void Linking.openURL(`tel:${d.patient.user.phone}`)}
+                      >
+                        Call Patient ({d.patient.user.phone})
+                      </Button>
+                    </View>
+                  )}
+
                   {!readOnly && (
                     <>
                       <View style={styles.row}>
@@ -474,7 +579,7 @@ export function EmergencyWorkspace({ fleet = false }: { fleet?: boolean }) {
                               )
                             }
                           >
-                            {status.replace('_', ' ')}
+                            {dispatchActions[status] || status.replaceAll('_', ' ')}
                           </Button>
                         ))}
                       </View>
