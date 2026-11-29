@@ -17,6 +17,11 @@ export class GetVerificationStatusUseCase {
     
     return {
       accountStatus: nurse.user.status,
+      verificationStatus: nurse.verificationStatus,
+      pncNumber: nurse.pncNumber,
+      licenseNumber: nurse.licenseNumber ?? null,
+      rejectionReason: nurse.rejectionReason ?? null,
+      revocationReason: nurse.revocationReason ?? null,
       isFullyVerified: allApproved,
       checks: checksMap
     };
