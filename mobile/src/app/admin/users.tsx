@@ -161,11 +161,11 @@ const createStyles = (COLORS: ThemeColors) => StyleSheet.create({
   searchInput: {
     backgroundColor: COLORS.surfaceCard,
     color: COLORS.textDark,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: COLORS.inputBorder,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    borderRadius: RADIUS.md,
+    borderRadius: 14,
     fontSize: 13.5,
     marginBottom: 12,
   },
