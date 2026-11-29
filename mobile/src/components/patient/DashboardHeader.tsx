@@ -1,13 +1,14 @@
 import { useAppTheme, useThemeValue } from '../../theme/ThemeProvider';
 import type { ThemeColors } from '../../theme';
 import React from 'react';
-import { StyleSheet, View, TouchableOpacity, ImageBackground, Dimensions } from 'react-native';
+import { StyleSheet, View, TouchableOpacity, ImageBackground, Platform, StatusBar } from 'react-native';
 import { Text, Avatar } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SPACING, TYPOGRAPHY } from '../../theme';
+import { ThemeToggleButton } from '../common/AppearanceSettings';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const HEADER_HEIGHT = 260;
+const BASE_HEADER_HEIGHT = 228;
 
 interface DashboardHeaderProps {
   userName: string;
@@ -24,13 +25,15 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 }) => {
   const { colors: COLORS } = useAppTheme();
   const styles = useThemeValue(createStyles);
+  const insets = useSafeAreaInsets();
+  const topPad = Platform.OS === 'web' ? SPACING.md : Math.max(insets.top, StatusBar.currentHeight ?? 24) + SPACING.sm;
 
   const initials = userName
     ? userName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
     : 'AH';
 
   return (
-    <View style={styles.headerContainer}>
+    <View style={[styles.headerContainer, { minHeight: BASE_HEADER_HEIGHT + topPad }]}>
       <ImageBackground
         source={require('../../../assets/images/home-header-bg.jpg')}
         style={styles.headerImage}
@@ -38,8 +41,13 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       >
         <LinearGradient
           colors={[COLORS.headerOverlayStart, COLORS.headerOverlayMid, COLORS.headerOverlayEnd]}
-          style={styles.gradientOverlay}
+          style={[styles.gradientOverlay, { paddingTop: topPad }]}
         >
+          <View style={styles.topUtilityRow}>
+            <Text style={styles.brandEyebrow}>HEALIX PATIENT PORTAL</Text>
+            <ThemeToggleButton compact inverse />
+          </View>
+
           <View style={styles.headerContent}>
             <View style={styles.textSection}>
               <Text style={styles.greetingText}>{greeting}</Text>
@@ -67,20 +75,30 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
 const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
   headerContainer: {
-    height: HEADER_HEIGHT,
-    width: SCREEN_WIDTH,
-    marginLeft: -SPACING.lg,
-    marginTop: -SPACING.lg,
+    width: '100%',
+    backgroundColor: COLORS.navyDark,
   },
   headerImage: {
     width: '100%',
-    height: '100%',
+    flex: 1,
   },
   gradientOverlay: {
     flex: 1,
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
     paddingHorizontal: SPACING.xl,
-    paddingBottom: 60,
+    paddingBottom: 56,
+  },
+  topUtilityRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+  },
+  brandEyebrow: {
+    color: COLORS.accentBlue,
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 1,
   },
   headerContent: {
     flexDirection: 'row',
