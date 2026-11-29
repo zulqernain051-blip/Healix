@@ -2,11 +2,14 @@ import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import { useState } from 'react';
 import { ScrollView, View, StyleSheet } from 'react-native';
-import { Appbar, Button, Card, Text, TextInput, ActivityIndicator } from 'react-native-paper';
+import { Button, Card, Text, TextInput, ActivityIndicator } from 'react-native-paper';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
-import { navigate, goBack } from '../../../utils/navigation';
+import { navigate } from '../../../utils/navigation';
 import { useCaseReview, useConsultationDoctors, useStartCaseReview, useRequestSecondOpinion, useSubmitAiFeedback } from '../../../hooks/useDoctor';
 import { useComplianceMetrics } from '../../../hooks/useClinical';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
+import { messagesApi } from '../../../api/messages.api';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../../theme';
 
 export default function CaseReviewScreen() {
@@ -33,15 +36,52 @@ export default function CaseReviewScreen() {
   const active = !!data && ['ASSIGNED', 'IN_REVIEW'].includes(data.case.status);
   const broadcast = !!data && ['PROFESSIONAL_BROADCAST', 'GENERAL_BROADCAST', 'ADMIN_ESCALATED'].includes(data.case.status);
   const busy = start.isPending || opinion.isPending || feedback.isPending;
-  return <View style={styles.root}><Appbar.Header style={styles.header}><Appbar.BackAction onPress={goBack} color={COLORS.headerText} /><Appbar.Content title="Case Review" color={COLORS.headerText} /></Appbar.Header>
+  const isUrgent = !!data && ['CRITICAL', 'HIGH'].includes(data.case.riskTier);
+  const patientUserId = (patient?.user as any)?.id as string | undefined;
+  const nurseUser = (data?.case?.visit as any)?.nurse?.user;
+
+  const openChatWith = async (targetUserId?: string, name?: string, role?: string) => {
+    if (!targetUserId) return;
+    setError('');
+    try {
+      const thread: any = await messagesApi.getOrCreateThread(targetUserId);
+      const threadId = thread?.id || thread?.data?.id;
+      if (threadId) {
+        navigate('/(doctor)/messages/chat', { threadId, name: name || 'Care Contact', role: role || 'CARE_TEAM' });
+      }
+    } catch (e: any) {
+      setError(e.message || 'Unable to start chat thread.');
+    }
+  };
+
+  return <View style={styles.root}>
+    <ClinicalHeader
+      showBack
+      eyebrow="ESCALATED CASE REVIEW"
+      title={patient?.user.fullName || 'Case Review'}
+      subtitle={data ? `${data.case.riskTier} RISK · ${data.case.status.replaceAll('_', ' ')}` : 'Physician SLA Triage'}
+    />
     <ScrollView contentContainerStyle={styles.content}>
       {review.isLoading && <ActivityIndicator color={COLORS.primaryText} />}
       {review.error && <Card style={styles.card}><Card.Content><Text accessibilityRole="alert" style={styles.error}>{(review.error as Error).message}</Text><Button onPress={() => void review.refetch()}>Retry</Button></Card.Content></Card>}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}{message && <Text style={styles.success}>{message}</Text>}
       {data && <>
-        <Card style={styles.card}><Card.Content><Text style={styles.title}>{patient?.user.fullName || 'Patient'}</Text><Text style={styles.body}>Risk: {data.case.riskTier} | {data.case.status.replaceAll('_', ' ')}</Text><Text style={styles.body}>Response deadline: {new Date(data.case.slaDeadline).toLocaleString()}</Text>
-          {(broadcast || data.case.status === 'ASSIGNED') && <Button mode="contained" disabled={busy} loading={start.isPending} buttonColor={COLORS.navy} onPress={() => void run(() => start.mutateAsync(id), 'Case ready for review.')}>{broadcast ? 'Accept case' : 'Start review'}</Button>}
-          {active ? <Button disabled={busy} textColor={COLORS.primaryText} onPress={() => navigate(`/(doctor)/action/${id}`)}>Diagnosis, care plan, prescriptions & decision</Button> : !broadcast && <Text style={styles.body}>This case is closed. Clinical actions are unavailable.</Text>}
+        {isUrgent && (
+          <View style={styles.urgentBanner}>
+            <Ionicons name="alert-circle" size={20} color={COLORS.red} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.urgentTitle}>URGENT REVIEW REQUIRED ({data.case.riskTier} RISK)</Text>
+              <Text style={styles.urgentSub}>SLA Deadline: {new Date(data.case.slaDeadline).toLocaleString()}</Text>
+            </View>
+          </View>
+        )}
+        <Card style={styles.card}><Card.Content style={{ gap: 8 }}><Text style={styles.title}>{patient?.user.fullName || 'Patient'}</Text><Text style={styles.body}>Risk: {data.case.riskTier} | {data.case.status.replaceAll('_', ' ')}</Text><Text style={styles.body}>Response deadline: {new Date(data.case.slaDeadline).toLocaleString()}</Text>
+          {(broadcast || data.case.status === 'ASSIGNED') && <Button mode="contained" disabled={busy} loading={start.isPending} buttonColor={COLORS.navy} textColor={COLORS.onAccent} onPress={() => void run(() => start.mutateAsync(id), 'Case ready for review.')}>{broadcast ? 'Accept case' : 'Start review'}</Button>}
+          {active ? <Button mode="contained" buttonColor={COLORS.emeraldFill} textColor={COLORS.onAccent} disabled={busy} onPress={() => navigate(`/(doctor)/action/${id}`)}>Take Clinical Action (Diagnosis &amp; Rx)</Button> : !broadcast && <Text style={styles.body}>This case is closed. Clinical actions are unavailable.</Text>}
+          <View style={styles.row}>
+            {!!patientUserId && <Button mode="outlined" compact icon="chat-outline" textColor={COLORS.primaryText} onPress={() => void openChatWith(patientUserId, patient?.user.fullName, 'PATIENT')}>Message Patient</Button>}
+            {!!nurseUser?.id && <Button mode="outlined" compact icon="medical-bag" textColor={COLORS.primaryText} onPress={() => void openChatWith(nurseUser.id, nurseUser.fullName, 'NURSE')}>Message Field Nurse</Button>}
+          </View>
         </Card.Content></Card>
         {patient?.id && <View style={styles.row}><Button onPress={() => navigate('/care-plans', { patientId: patient.id })}>Care plans and revisions</Button><Button onPress={() => navigate('/adherence', { patientId: patient.id })}>Scheduled-dose adherence</Button></View>}
       {compliance.data && <Card style={styles.card}><Card.Content><Text style={styles.title}>Care adherence</Text><Text style={styles.body}>Visits: {compliance.data.visitCompliance == null ? 'No due visits' : `${compliance.data.visitCompliance}%`} | Scheduled doses: {compliance.data.medicationCompliance == null ? 'No scheduled doses' : `${compliance.data.medicationCompliance}%`}</Text><Text style={styles.body}>{compliance.data.complianceFlag}</Text></Card.Content></Card>}
@@ -53,4 +93,4 @@ export default function CaseReviewScreen() {
     </ScrollView>
   </View>;
 }
-const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({ row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm }, root: { flex: 1, backgroundColor: COLORS.surface }, header: { backgroundColor: COLORS.navy }, content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxxl }, card: { backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.lg }, title: { fontSize: TYPOGRAPHY.sizes.lg, fontWeight: TYPOGRAPHY.weights.bold, color: COLORS.textDark, marginBottom: SPACING.md }, body: { color: COLORS.textBody, fontSize: TYPOGRAPHY.sizes.sm, marginBottom: SPACING.sm }, item: { paddingVertical: SPACING.sm, borderBottomWidth: 1, borderBottomColor: COLORS.dividerLight, marginBottom: SPACING.md }, error: { color: COLORS.red }, success: { color: COLORS.careEmerald } }));
+const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({ row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm }, root: { flex: 1, backgroundColor: COLORS.surface }, header: { backgroundColor: COLORS.navy }, content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxxl }, urgentBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.redLight, borderWidth: 1, borderColor: COLORS.red, borderRadius: RADIUS.lg, padding: SPACING.md }, urgentTitle: { color: COLORS.red, fontSize: 13, fontWeight: '800' }, urgentSub: { color: COLORS.textDark, fontSize: 12, marginTop: 2 }, card: { backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.inputBorder }, title: { fontSize: TYPOGRAPHY.sizes.lg, fontWeight: TYPOGRAPHY.weights.bold, color: COLORS.textDark, marginBottom: SPACING.md }, body: { color: COLORS.textBody, fontSize: TYPOGRAPHY.sizes.sm, marginBottom: SPACING.sm }, item: { paddingVertical: SPACING.sm, borderBottomWidth: 1, borderBottomColor: COLORS.dividerLight, marginBottom: SPACING.md }, error: { color: COLORS.red }, success: { color: COLORS.careEmerald } }));
