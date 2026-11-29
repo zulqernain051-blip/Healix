@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { messagesApi, ChatMessage } from '../api/messages.api';
 import { getSocket, initSocket } from '../services/socket';
 import { useAuthStore } from '../store/auth';
+
+type History = InfiniteData<Awaited<ReturnType<typeof messagesApi.getMessagesUrl>>>;
+const historyKey = (threadId: string) => ['messages', 'history', threadId];
 
 export function useConversations() {
   return useQuery({
@@ -11,10 +14,20 @@ export function useConversations() {
   });
 }
 
-export function useChatHistory(threadId: string, page: number = 1) {
+export function useChatHistory(threadId: string) {
+  return useInfiniteQuery({
+    queryKey: historyKey(threadId),
+    queryFn: ({ pageParam }) => messagesApi.getMessagesUrl(threadId, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: lastPage => lastPage.nextCursor || undefined,
+    enabled: !!threadId,
+  });
+}
+
+export function useThreadParticipant(threadId: string) {
   return useQuery({
-    queryKey: ['messages', 'history', threadId, page],
-    queryFn: () => messagesApi.getMessagesUrl(threadId, page),
+    queryKey: ['messages', 'participant', threadId],
+    queryFn: () => messagesApi.getThreadParticipant(threadId),
     enabled: !!threadId,
   });
 }
@@ -32,9 +45,10 @@ export function useChatSocket(threadId: string) {
 
     const handleNewMessage = (msg: ChatMessage) => {
       if (msg.threadId !== threadId) return;
-      queryClient.setQueryData(['messages', 'history', threadId, 1], (old: any) => {
-        if (!old?.messages || old.messages.some((m: ChatMessage) => m.id === msg.id)) return old;
-        return { ...old, messages: [msg, ...old.messages], total: old.total + 1 };
+      queryClient.setQueryData<History>(historyKey(threadId), old => {
+        if (!old?.pages[0] || old.pages.some(page => page.messages.some(message => message.id === msg.id))) return old;
+        const [first, ...rest] = old.pages;
+        return { ...old, pages: [{ ...first, messages: [msg, ...first.messages], total: first.total + 1 }, ...rest] };
       });
       void queryClient.invalidateQueries({ queryKey: ['messages', 'conversations'] });
       const { user } = useAuthStore.getState();
@@ -42,8 +56,12 @@ export function useChatSocket(threadId: string) {
     };
     const handleDelivered = (data: { threadId: string; messageId: string }) => {
       if (data.threadId !== threadId) return;
-      queryClient.setQueryData(['messages', 'history', threadId, 1], (old: any) => old?.messages ? {
-        ...old, messages: old.messages.map((m: ChatMessage) => m.id === data.messageId && m.status !== 'READ' ? { ...m, status: 'DELIVERED' } : m),
+      queryClient.setQueryData<History>(historyKey(threadId), old => old ? {
+        ...old,
+        pages: old.pages.map(page => ({
+          ...page,
+          messages: page.messages.map(message => message.id === data.messageId && message.status !== 'READ' ? { ...message, status: 'DELIVERED' } : message),
+        })),
       } : old);
     };
     const handleRead = (data: { threadId: string }) => {
@@ -110,7 +128,7 @@ export function useSendMessage() {
     mutationFn: (data: Parameters<typeof messagesApi.sendMessage>[0]) =>
       messagesApi.sendMessage(data),
     onSuccess: (newMessage, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['messages', 'history', variables.threadId, 1] });
+      queryClient.invalidateQueries({ queryKey: historyKey(variables.threadId) });
       queryClient.invalidateQueries({ queryKey: ['messages', 'conversations'] });
     },
   });
@@ -119,10 +137,10 @@ export function useSendMessage() {
 export function useSendMediaMessage() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: { threadId: string; uri: string; mimeType: string; filename: string; replyToId?: string; durationMs?: number }) =>
-      messagesApi.sendMediaMessage(data.threadId, data.uri, data.mimeType, data.filename, data.replyToId, data.durationMs),
+    mutationFn: (data: { threadId: string; uri: string; mimeType: string; filename: string; replyToId?: string; durationMs?: number; caption?: string }) =>
+      messagesApi.sendMediaMessage(data.threadId, data.uri, data.mimeType, data.filename, data.replyToId, data.durationMs, data.caption),
     onSuccess: (newMessage, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['messages', 'history', variables.threadId, 1] });
+      queryClient.invalidateQueries({ queryKey: historyKey(variables.threadId) });
       queryClient.invalidateQueries({ queryKey: ['messages', 'conversations'] });
     },
   });

@@ -1,11 +1,12 @@
 import { useAppTheme, useThemeValue } from '../../theme/ThemeProvider';
 import type { ThemeColors } from '../../theme';
-import React, { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import React from 'react';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from 'react-native-paper';
-import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../theme';
 import { TimeWindow } from '../../types/care';
+import { DateField, TimeField } from '../common/DateTimeField';
+import { localDateTime } from '../../utils/dates';
 
 interface Props {
   selectedDate: Date | null;
@@ -25,6 +26,12 @@ const TIME_WINDOWS: { label: string; value: TimeWindow }[] = [
   { label: 'Flexible', value: 'FLEXIBLE' },
 ];
 
+const toYmd = (d: Date) =>
+  [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+
+const toHm = (d: Date) =>
+  [String(d.getHours()).padStart(2, '0'), String(d.getMinutes()).padStart(2, '0')].join(':');
+
 export const DateTimePreferencePicker: React.FC<Props> = ({
   selectedDate,
   onDateChange,
@@ -34,76 +41,50 @@ export const DateTimePreferencePicker: React.FC<Props> = ({
   onTimeWindowChange,
   isRecurring = false,
 }) => {
-  const { colors: COLORS, dark } = useAppTheme();
+  const { colors: COLORS } = useAppTheme();
   const styles = useThemeValue(createStyles);
 
-  const [isDatePickerVisible, setDatePickerVisibility] = useState(false);
-  const [isTimePickerVisible, setTimePickerVisibility] = useState(false);
+  const dateStr = selectedDate ? toYmd(selectedDate) : '';
+  const timeStr = selectedTime ? toHm(selectedTime) : '';
+  const todayYmd = toYmd(new Date());
 
-  // When a specific time is picked, clear the time window.
-  const handleConfirmTime = (time: Date) => {
-    onTimeChange(time);
-    onTimeWindowChange(null);
-    setTimePickerVisibility(false);
+  const handleDateText = (ymd: string) => {
+    const parsed = localDateTime(ymd);
+    if (parsed) onDateChange(parsed);
   };
 
-  // When a time window is picked, clear the specific time.
+  const handleTimeText = (hhmm: string) => {
+    if (!hhmm.trim()) {
+      onTimeChange(null);
+      return;
+    }
+    const base = dateStr || todayYmd;
+    const parsed = localDateTime(base, hhmm);
+    if (parsed) {
+      onTimeChange(parsed);
+      onTimeWindowChange(null);
+    }
+  };
+
   const handleSelectWindow = (window: TimeWindow) => {
     onTimeWindowChange(window);
     onTimeChange(null);
   };
 
-  const webInputStyle = {
-    padding: '12px',
-    borderRadius: '12px',
-    border: `1px solid ${COLORS.inputBorder}`,
-    backgroundColor: COLORS.glassSurface,
-    color: COLORS.textDark,
-    fontSize: '15px',
-    width: '100%',
-    fontFamily: 'inherit',
-    colorScheme: dark ? 'dark' as const : 'light' as const,
-  };
-
-  const localDate = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-
   return (
     <View style={styles.container}>
-      {(
-        <View style={styles.section}>
-          <Text style={styles.label}>{isRecurring ? 'Start Date *' : 'Preferred Date *'}</Text>
-          {Platform.OS === 'web' ? (
-            <input 
-              type="date" 
-              style={webInputStyle}
-              min={localDate(new Date())}
-              value={selectedDate ? localDate(selectedDate) : ''}
-              onChange={(e) => {
-                if (e.target.value) {
-                  const [y, m, d] = e.target.value.split('-');
-                  onDateChange(new Date(parseInt(y), parseInt(m) - 1, parseInt(d)));
-                }
-              }}
-            />
-          ) : (
-            <TouchableOpacity
-              style={styles.pickerButton}
-              onPress={() => setDatePickerVisibility(true)}
-              activeOpacity={0.7}
-            >
-              <Text style={selectedDate ? styles.pickerText : styles.placeholderText}>
-                {selectedDate ? selectedDate.toLocaleDateString() : 'Select a date'}
-              </Text>
-              <Text style={styles.icon}>📅</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
+      <View style={styles.section}>
+        <DateField
+          label={isRecurring ? 'Start Date *' : 'Preferred Date *'}
+          value={dateStr}
+          minDate={todayYmd}
+          onChangeText={handleDateText}
+          placeholder="Tap calendar icon to pick date"
+        />
+      </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Preferred Time (Choose One) *</Text>
-        
-        {/* Time Windows */}
+        <Text style={styles.label}>Preferred Time Window *</Text>
         <View style={styles.windowGrid}>
           {TIME_WINDOWS.map((win) => {
             const isActive = selectedTimeWindow === win.value;
@@ -121,99 +102,58 @@ export const DateTimePreferencePicker: React.FC<Props> = ({
             );
           })}
         </View>
+
+        <View style={{ marginTop: SPACING.sm }}>
+          <TimeField
+            label="Or Specific Start Time (Optional HH:MM)"
+            value={timeStr}
+            onChangeText={handleTimeText}
+            placeholder="Tap clock icon to choose exact time"
+          />
+        </View>
       </View>
-
-      {Platform.OS === 'web' ? (
-        <View style={{ display: 'none' }} />
-      ) : (
-        <>
-          <DateTimePickerModal
-            isVisible={isDatePickerVisible}
-            isDarkModeEnabled={dark}
-            themeVariant={dark ? 'dark' : 'light'}
-            mode="date"
-            onConfirm={(d) => {
-              onDateChange(d);
-              setDatePickerVisibility(false);
-            }}
-            onCancel={() => setDatePickerVisibility(false)}
-            minimumDate={new Date()}
-          />
-
-          <DateTimePickerModal
-            isVisible={isTimePickerVisible}
-            isDarkModeEnabled={dark}
-            themeVariant={dark ? 'dark' : 'light'}
-            mode="time"
-            onConfirm={handleConfirmTime}
-            onCancel={() => setTimePickerVisibility(false)}
-          />
-        </>
-      )}
     </View>
   );
 };
 
-const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
-  container: {
-    marginBottom: SPACING.md,
-  },
-  section: {
-    marginBottom: SPACING.md,
-  },
-  label: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: '600',
-    color: COLORS.textDark,
-    marginBottom: SPACING.xs,
-  },
-  pickerButton: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: COLORS.glassSurface,
-    borderWidth: 1,
-    borderColor: COLORS.glassBorder,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-  },
-  pickerText: {
-    fontSize: TYPOGRAPHY.sizes.md,
-    fontWeight: '400',
-    color: COLORS.textDark,
-  },
-  placeholderText: {
-    fontSize: TYPOGRAPHY.sizes.md,
-    fontWeight: '400',
-    color: COLORS.textBody,
-  },
-  icon: {
-    fontSize: 18,
-  },
-  windowGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-  },
-  windowPill: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: RADIUS.round,
-    backgroundColor: COLORS.glassSurface,
-    borderWidth: 1,
-    borderColor: COLORS.glassBorder,
-  },
-  windowPillActive: {
-    backgroundColor: COLORS.accentBlue,
-    borderColor: COLORS.accentBlue,
-  },
-  windowText: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: '500',
-    color: COLORS.textDark,
-  },
-  windowTextActive: {
-    color: COLORS.textDark,
-    fontWeight: '700',
-  },
-}));
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      marginBottom: SPACING.md,
+    },
+    section: {
+      marginBottom: SPACING.md,
+    },
+    label: {
+      fontSize: TYPOGRAPHY.sizes.sm,
+      fontWeight: '600',
+      color: COLORS.textDark,
+      marginBottom: SPACING.xs,
+    },
+    windowGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: SPACING.sm,
+    },
+    windowPill: {
+      paddingVertical: 8,
+      paddingHorizontal: 16,
+      borderRadius: RADIUS.round,
+      backgroundColor: COLORS.glassSurface,
+      borderWidth: 1,
+      borderColor: COLORS.glassBorder,
+    },
+    windowPillActive: {
+      backgroundColor: COLORS.navy,
+      borderColor: COLORS.navy,
+    },
+    windowText: {
+      fontSize: TYPOGRAPHY.sizes.sm,
+      fontWeight: '500',
+      color: COLORS.textDark,
+    },
+    windowTextActive: {
+      color: COLORS.onAccent,
+      fontWeight: '700',
+    },
+  });

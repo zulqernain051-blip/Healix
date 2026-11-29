@@ -75,7 +75,7 @@ export class ContractRepository {
         approvals: true,
         auditLogs: { orderBy: { createdAt: 'desc' } },
         sourceOffer: true,
-        careRequest: { select: { id: true, type: true, scheduleType: true, preferredDate: true, preferredStartTime: true, preferredTimeWindow: true, durationMinutes: true, scheduledAt: true, notes: true } }
+        careRequest: { select: { id: true, type: true, scheduleType: true, preferredDate: true, preferredStartTime: true, preferredTimeWindow: true, durationMinutes: true, scheduledAt: true, notes: true, recurringPattern: { select: { frequency: true, endDate: true, occurrencesRemaining: true } } } }
       }
     });
   }

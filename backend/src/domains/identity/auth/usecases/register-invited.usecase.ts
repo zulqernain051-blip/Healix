@@ -18,6 +18,6 @@ export class RegisterInvitedUseCase {
     if (invitation.phone && data.phone !== invitation.phone) throw new AppError('Phone does not match invitation.', 400);
     if (['DOCTOR','PARAMEDIC','NURSE'].includes(invitation.role) && !data.professionalId) throw new AppError('Professional credential is required.', 400);
     const passwordHash = await bcrypt.hash(data.password, 12);
-    return InvitationRepository.register(invitation.id, invitation.role, data, passwordHash);
+    return InvitationRepository.register(invitation.id, invitation.role, data, passwordHash, tokenHash);
   }
 }

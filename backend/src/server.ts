@@ -27,8 +27,21 @@ const maintenance = new MaintenanceWorker([
 ]);
 
 // Initialize HTTP port listener
-const server = app.listen(config.PORT, async () => {
+const server = app.listen(config.PORT, () => {
   logger.info(`⚡ Server running in ${config.NODE_ENV} mode on port ${config.PORT}`);
+});
+server.on('listening', () => { void startServices().catch(error => {
+  logger.error('Healix could not initialize its services: ' + (error instanceof Error ? error.message : String(error)));
+  void gracefulShutdown('startup failure').catch(() => process.exit(1));
+}); });
+server.on('error', (error: NodeJS.ErrnoException) => {
+  logger.error(error.code === 'EADDRINUSE' || error.code === 'EACCES'
+    ? `Healix could not listen on port ${config.PORT}. Free that port or set a different PORT.`
+    : `Healix HTTP server error: ${error.message}`);
+  if (!server.listening) process.exitCode = 1;
+});
+
+async function startServices() {
   ChatSocketService.initialize(server);
   await seedAdmin();
   registerMarketplaceListeners();
@@ -40,7 +53,10 @@ const server = app.listen(config.PORT, async () => {
   outboxService.start();
 
   maintenance.start();
-});
+}
+
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 
 /**
  * Handle process termination gracefully.
@@ -57,7 +73,7 @@ const gracefulShutdown = async (signal: string) => {
     if (io) io.close();
     await prisma.$disconnect();
     logger.info('Database disconnected. exiting process.');
-    process.exit(0);
+    process.exit(signal === 'startup failure' ? 1 : 0);
   });
 };
 

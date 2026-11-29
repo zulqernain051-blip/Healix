@@ -161,7 +161,7 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     backgroundColor: COLORS.surfaceCard,
-    borderRadius: RADIUS.lg,
+    borderRadius: 0,
     padding: SPACING.lg,
     borderWidth: 1,
     borderColor: COLORS.inputBorder,

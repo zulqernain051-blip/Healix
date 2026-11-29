@@ -1,12 +1,9 @@
 import { StatusBar } from 'expo-status-bar';
 
 /**
- * Full-screen app: hides the status bar (time, battery, signal).
- * Swiping down from the top edge shows it temporarily.
- *
- * Hiding the Android navigation buttons as well needs the optional `expo-navigation-bar`
- * package (`npx expo install expo-navigation-bar`); it is not required for the app to run.
+ * Keeps the system status bar (time, battery, signal) visible with light icons
+ * over Healix's Top Blue clinical headers across Android, iOS, and Web.
  */
 export function ImmersiveMode() {
-  return <StatusBar hidden />;
+  return <StatusBar style="light" hidden={false} />;
 }

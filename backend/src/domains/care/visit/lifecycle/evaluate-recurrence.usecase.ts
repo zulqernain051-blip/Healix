@@ -48,7 +48,8 @@ export class EvaluateRecurrenceUseCase {
       }
 
       // 4. Calculate next occurrence
-      let baseDate = visit.agreedStartTime || request.scheduledAt || pattern.startDate;
+      const scheduled = visit.agreedStartTime || request.scheduledAt || pattern.startDate;
+      const baseDate = scheduled < pattern.startDate ? pattern.startDate : scheduled;
 
       const nextDate = new Date(baseDate);
       if (pattern.frequency === 'DAILY') {
@@ -103,8 +104,10 @@ export class EvaluateRecurrenceUseCase {
       const nextVisit = await tx.visit.create({
         data: {
           requestId: request.id,
+          sourceContractId: visit.sourceContractId,
           nurseId: visit.nurseId,
           doctorId: visit.doctorId,
+          consultingDoctorId: visit.consultingDoctorId,
           status: 'SCHEDULED',
           agreedStartTime: nextDate
         }

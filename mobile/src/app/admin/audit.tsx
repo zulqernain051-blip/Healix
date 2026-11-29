@@ -19,7 +19,7 @@ export default function AdminAuditLogs() {
     <Card style={styles.card}>
       <Card.Content>
         <View style={styles.logHeader}>
-          <Chip style={styles.actionChip} textStyle={{ color: COLORS.navy, fontSize: 10, fontWeight: '800' }}>
+          <Chip style={styles.actionChip} textStyle={{ color: COLORS.primaryText, fontSize: 10, fontWeight: '800' }}>
             {log.action}
           </Chip>
           <Text style={styles.logTime}>{new Date(log.createdAt).toLocaleString()}</Text>

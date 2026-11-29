@@ -3,9 +3,16 @@ import {
   CaseAssignment,
   CaseReviewPayload,
   ConsultationDoctor,
+  DoctorVerificationPayload,
 } from '../types/doctor';
 
 export const doctorApi = {
+  getVerificationStatus: () =>
+    apiClient.get<DoctorVerificationPayload>('/doctors/me/verification'),
+
+  resubmitVerification: (data: { pmdcNumber?: string; bio?: string; note?: string }) =>
+    apiClient.post('/doctors/me/verification/resubmit', data),
+
   getQueue: () => 
     apiClient.get<CaseAssignment[]>('/doctors/queue'),
 

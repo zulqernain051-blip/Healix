@@ -2,7 +2,8 @@ import { useAppTheme, useThemeValue, usePaperTheme } from '../../theme/ThemeProv
 import type { ThemeColors } from '../../theme';
 import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Button, Card, Chip, Dialog, Portal, Text, TextInput, Provider as PaperProvider } from 'react-native-paper';
+import { Button, Card, Chip, Portal, Text, TextInput, Provider as PaperProvider } from 'react-native-paper';
+import { ClinicalDialog as Dialog } from '../common/ClinicalDialog';
 import { emergencyApi, Hospital } from '../../api/emergency.api';
 import { doctorApi } from '../../api/doctor.api';
 import { apiClient } from '../../api/client';

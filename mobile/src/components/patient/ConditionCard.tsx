@@ -19,7 +19,7 @@ export const ConditionCard: React.FC<ConditionCardProps> = ({ name, diagnosedDat
   return (
     <View style={styles.card}>
       <Text style={styles.name}>{name}</Text>
-      {diagnosedDate && <Text style={styles.sub}>Diagnosed: {diagnosedDate}</Text>}
+      {diagnosedDate && <Text style={styles.sub}>Diagnosed: {diagnosedDate.slice(0, 10)}</Text>}
       {notes && <Text style={styles.notes}>{notes}</Text>}
     </View>
   );

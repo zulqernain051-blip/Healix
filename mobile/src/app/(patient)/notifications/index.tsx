@@ -7,14 +7,14 @@ import {
   View,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
 } from 'react-native';
-import { Text } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text, Button } from 'react-native-paper';
 import { navigate } from '../../../utils/navigation';
 import { useAuthStore } from '../../../store/auth';
 import { useCareRequests } from '../../../hooks/useCareRequests';
 import { useDashboardSummary } from '../../../hooks/useDashboard';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../../theme';
 
 export default function NotificationsScreen() {
@@ -96,17 +96,24 @@ export default function NotificationsScreen() {
   });
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+      <ClinicalHeader
+        showBack
+        eyebrow="CARE UPDATES"
+        title="Notifications"
+        subtitle="Real-time visit &amp; AI risk alerts"
+        rightSlot={
+          <Button
+            mode="text"
+            compact
+            textColor={COLORS.inverseMuted}
+            onPress={handleMarkAllRead}
+          >
+            Mark read
+          </Button>
+        }
+      />
       <View style={styles.container}>
-        
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <Text style={styles.headerTitle}>Notifications</Text>
-          <TouchableOpacity onPress={handleMarkAllRead}>
-            <Text style={styles.markAllReadText}>Mark all as read</Text>
-          </TouchableOpacity>
-        </View>
 
         {/* Filter Pills */}
         <View style={styles.filterRow}>

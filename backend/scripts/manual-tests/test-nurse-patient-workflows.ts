@@ -38,7 +38,19 @@ async function main() {
  assert.equal((await prisma.visit.findUniqueOrThrow({where:{id:gpsVisit.id}})).status,'IN_PROGRESS');
  await req(patient,'PUT',`/patients/requests/${gpsRequest.id}/cancel`,{},400);
  const contact=await req(patient,'POST',`/patients/${pid}/emergency-contacts`,{name:'QA Contact',phone:'+923001234567',relationship:'Family'},201);await req(outsider,'DELETE',`/patients/${pid}/emergency-contacts/${contact.id}`,undefined,403);await req(patient,'DELETE',`/patients/${pid}/emergency-contacts/${contact.id}`);
- await req(patient,'POST',`/patients/${pid}/conditions`,{name:'QA recorded condition',diagnosedDate:'2025-01-01'},201);await req(patient,'POST',`/patients/${pid}/allergies`,{allergen:'QA allergen',severity:'SEVERE'},201);const medication=await req(patient,'POST',`/patients/${pid}/medications`,{name:'QA medication',dosage:'5 mg',frequency:'Once daily'},201);
+ const nurseHistory = [
+   ['conditions', { name: 'QA recorded condition', diagnosedDate: '2025-01-01' }],
+   ['allergies', { allergen: 'QA allergen', severity: 'SEVERE' }],
+   ['medications', { name: 'QA medication', dosage: '5 mg', frequency: 'Once daily' }],
+ ] as const;
+ const unassignedNurse = await create('NURSE');
+ for (const [resource, data] of nurseHistory) {
+   await req(patient, 'POST', `/patients/${pid}/${resource}`, data, 403);
+   await req(unassignedNurse, 'POST', `/patients/${pid}/${resource}`, data, 403);
+ }
+ await req(nurse, 'POST', `/patients/${pid}/conditions`, nurseHistory[0][1], 201);
+ await req(nurse, 'POST', `/patients/${pid}/allergies`, nurseHistory[1][1], 201);
+ const medication = await req(nurse, 'POST', `/patients/${pid}/medications`, nurseHistory[2][1], 201);
  const medical=await req(patient,'GET',`/patients/${pid}/medical-history`);assert.equal(medical.allergies.length,1);assert.equal(medical.chronicConditions.length,1);
  const plan=await prisma.carePlan.create({data:{patientId:pid,doctorId:doctor.doctor!.id,title:'QA progress plan',milestones:{create:[{title:'First milestone',targetDate:new Date()},{title:'Second milestone',targetDate:new Date()}]}},include:{milestones:true}});
  const plans=await req(patient,'GET',`/patients/${pid}/care-plans`);assert.equal(plans.find((p:any)=>p.id===plan.id).milestones.length,2);
@@ -92,9 +104,9 @@ async function main() {
  await req(outsider,'POST',`/visits/${vid}/rating`,{stars:5},403);await req(patient,'POST',`/visits/${vid}/rating`,{stars:5,reviewText:'QA feedback',recommend:true});await req(patient,'POST',`/visits/${vid}/rating`,{stars:5},400);const score=await req(nurse,'GET',`/nurses/${nid}/score`);assert.equal(score.onTimeRate,100);assert.equal(score.recommendationRate,100);
  assert.equal((await req(nurse,'POST',`/visits/${vid}/clinical-sync`,draft)).replayed,true);
  await req(nurse,'POST',`/visits/${vid}/clinical-sync`,{...draft,id:randomUUID()},409);
- const second=await prisma.visit.create({data:{requestId:care.id,nurseId:nid,status:'COMPLETED',completedAt:new Date()}});await prisma.payment.create({data:{requestId:care.id,amount:180,status:'PAID',paidAt:new Date()}});const earnings=await req(nurse,'GET',`/nurses/${nid}/earnings`);assert.equal(earnings.totalEarned,180);assert.equal(earnings.history.length,1);assert.equal((await req(patient,'GET',`/patients/${pid}/payments`)).length,1);await req(outsider,'GET',`/patients/${pid}/payments`,undefined,403);
+ const second=await prisma.visit.create({data:{requestId:care.id,nurseId:nid,status:'COMPLETED',completedAt:new Date()}});await prisma.payment.update({where:{requestId:care.id},data:{amount:180,status:'PAID',paidAt:new Date()}});const earnings=await req(nurse,'GET',`/nurses/${nid}/earnings`);assert.equal(earnings.totalEarned,180);assert.equal(earnings.history.length,1);assert.equal((await req(patient,'GET',`/patients/${pid}/payments`)).length,1);await req(outsider,'GET',`/patients/${pid}/payments`,undefined,403);
  const vacation=await req(nurse,'POST',`/nurses/${nid}/vacations`,dates);await req(nurse,'POST',`/nurses/${nid}/vacations`,dates,409);await req(nurse,'DELETE',`/nurses/${nid}/vacations/${vacation.id}`);
- const rx=await prisma.prescription.create({data:{patientId:pid,visitId:second.id,doctorId:doctor.doctor!.id,fileUrl:'',instructions:'QA instructions (carefully).',items:{create:{medicationName:'QA medication',dosage:'QA dose',frequency:'QA frequency',durationDays:3}}}});assert.equal((await req(patient,'GET',`/patients/${pid}/prescriptions`))[0].items.length,1);const pdf=await raw(patient,'GET',`/patients/${pid}/prescriptions/${rx.id}/pdf`);assert.equal(pdf.status,200);assert.equal(pdf.headers.get('content-type'),'application/pdf');const bytes=Buffer.from(await pdf.arrayBuffer());assert(bytes.toString().startsWith('%PDF-1.4'));assert(bytes.includes(Buffer.from('QA medication')));await fs.writeFile('../scratch/nurse-patient-prescription-test.pdf',bytes);await req(outsider,'GET',`/patients/${pid}/prescriptions/${rx.id}/pdf`,undefined,403);
+ const rx=await prisma.prescription.create({data:{patientId:pid,visitId:second.id,doctorId:doctor.doctor!.id,fileUrl:'',instructions:'QA instructions (carefully).',items:{create:{medicationName:'QA medication',dosage:'QA dose',frequency:'QA frequency',durationDays:3}}}});assert.equal((await req(patient,'GET',`/patients/${pid}/prescriptions`))[0].items.length,1);const pdf=await raw(patient,'GET',`/patients/${pid}/prescriptions/${rx.id}/pdf`);assert.equal(pdf.status,200);assert.equal(pdf.headers.get('content-type'),'application/pdf');const bytes=Buffer.from(await pdf.arrayBuffer());assert(bytes.toString().startsWith('%PDF-1.4'));assert(bytes.includes(Buffer.from('QA medication')));await req(outsider,'GET',`/patients/${pid}/prescriptions/${rx.id}/pdf`,undefined,403);
  assert((await req(patient,'GET',`/patients/${pid}/home-visits/doctors`)).some((d:any)=>d.id===doctor.doctor!.id));const home=await req(patient,'POST',`/patients/${pid}/home-visits`,{doctorId:doctor.doctor!.id,scheduledAt:future.toISOString()},201);assert.equal(home.status,'REQUESTED');await req(doctor,'PUT',`/doctors/home-visits/${home.id}`,{status:'EN_ROUTE'},409);await req(doctor,'PUT',`/doctors/home-visits/${home.id}`,{status:'SCHEDULED'});await req(doctor,'GET',`/patients/${pid}/medical-history`);await req(patient,'PUT',`/patients/${pid}/home-visits/${home.id}/cancel`,{});await req(outsider,'GET',`/patients/${pid}/home-visits`,undefined,403);
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lN8AAAAASUVORK5CYII=','base64');const form=(type?:string)=>{const f=new FormData();f.append('file',new Blob([png],{type:'image/png'}),'qa.png');if(type)f.append('documentType',type);return f;};
  const photo=await req(nurse,'POST',`/nurses/${nid}/photo`,form());files.push(path.resolve('public/uploads/nurses',new URL(photo.photoUrl).pathname.split('/').pop()!));
@@ -132,6 +144,52 @@ async function main() {
  const commission={amount:18,reference:'QA-EXTERNAL-COMMISSION',recordedAt:new Date().toISOString(),reason:'QA recorded commission ledger fixture'};
  await req(patient,'PUT',`/admin/payments/${payment.id}/commission`,commission,403);await req(admin,'PUT',`/admin/payments/${payment.id}/commission`,{...commission,amount:181},400);await req(admin,'PUT',`/admin/payments/${payment.id}/commission`,commission);await req(admin,'PUT',`/admin/payments/${payment.id}/commission`,commission);await req(admin,'PUT',`/admin/payments/${payment.id}/commission`,{...commission,amount:19},409);
  const financial=await req(admin,'GET','/analytics/overview');assert.equal(financial.metrics.find((m:any)=>m.label==='Recorded platform commission').value,18);assert.equal(financial.metrics.find((m:any)=>m.label==='Recorded external refunds').value,100);
+ const reportDay = new Date().toISOString().slice(0, 10);
+ const nurseReport = await req(nurse, 'GET', `/analytics/overview?from=${reportDay}&to=${reportDay}`);
+ assert.equal(nurseReport.role, 'NURSE');
+ assert.equal(nurseReport.period.from, reportDay);
+ assert(nurseReport.metrics.find((metric:any) => metric.label === 'Completed visits in period').value > 0);
+ const nurseCsv = await raw(nurse, 'GET', `/analytics/report.csv?from=${reportDay}&to=${reportDay}`);
+ assert.equal(nurseCsv.status, 200);
+ assert((await nurseCsv.text()).includes('Completed visits in period'));
+ const thread = await req(nurse, 'POST', '/chat/threads', { participantId: patient.id });
+ const chatForm = new FormData();
+ chatForm.append('file', new Blob(['Synthetic chat attachment'], { type: 'text/plain' }), 'qa.txt');
+ const attachment = await req(nurse, 'POST', `/chat/threads/${thread.id}/messages/media`, chatForm, 201);
+ const reply = await req(patient, 'POST', `/chat/threads/${thread.id}/messages`, {
+   contentType: 'TEXT', contentUrlOrText: 'Reply to attachment', replyToId: attachment.id,
+ }, 201);
+ assert.equal(reply.replyTo.id, attachment.id);
+ const otherThread = await prisma.chatThread.create({ data: {
+   type: 'PATIENT_NURSE', participantAId: outsider.id, participantBId: unassignedNurse.id,
+ } });
+ const unrelatedMessage = await prisma.chatMessage.create({ data: {
+   threadId: otherThread.id, senderId: outsider.id, contentType: 'TEXT', contentUrlOrText: 'Other conversation',
+ } });
+ await req(patient, 'POST', `/chat/threads/${thread.id}/messages`, {
+   contentType: 'TEXT', contentUrlOrText: 'Invalid reply', replyToId: unrelatedMessage.id,
+ }, 400);
+ const attachmentName = path.basename(attachment.contentUrlOrText);
+ files.push(path.resolve('public/uploads/chat', attachmentName));
+ const attachmentRoute = `/chat/threads/${thread.id}/messages/${attachment.id}/attachment`;
+ const authorized = await raw(patient, 'GET', attachmentRoute);
+ assert.equal(authorized.status, 200);
+ assert.equal(await authorized.text(), 'Synthetic chat attachment');
+ assert.equal((await raw(outsider, 'GET', attachmentRoute)).status, 404);
+ assert.equal((await fetch(new URL(attachment.contentUrlOrText, base))).status, 404);
+ await prisma.chatMessage.createMany({ data: Array.from({ length: 35 }, (_, index) => ({
+   threadId: thread.id, senderId: nurse.id, contentType: 'TEXT', contentUrlOrText: `QA ${index}`, sentAt: new Date(Date.parse(attachment.sentAt) + 1),
+ })) });
+ const chatHistory = await req(patient, 'GET', `/chat/threads/${thread.id}/messages`);
+ assert.equal(chatHistory.messages.length, 30);
+ assert(chatHistory.nextCursor);
+ const olderHistory = await req(patient, 'GET', `/chat/threads/${thread.id}/messages?before=${chatHistory.nextCursor}`);
+ const ids = new Set(chatHistory.messages.map((message:any) => message.id));
+ assert(olderHistory.messages.some((message:any) => message.id === attachment.id));
+ const replyHistory = [...chatHistory.messages, ...olderHistory.messages].find((message:any) => message.id === reply.id);
+ assert.equal(replyHistory.replyTo.id, attachment.id);
+ assert((await req(patient,'GET',`/patients/${pid}/medical-history`)).recentCheckups.some((visit:any) => visit.id === vid));
+ assert(olderHistory.messages.every((message:any) => !ids.has(message.id)));
  const permission={role:'PATIENT',feature:'ANALYTICS',operation:'READ',allowed:false,reason:'QA role capability denial test'};await req(patient,'PUT','/admin/permissions',permission,403);await req(admin,'PUT','/admin/permissions',permission);await req(patient,'GET','/analytics/overview',undefined,403);await req(admin,'PUT','/admin/permissions',{...permission,allowed:true});await req(patient,'GET','/analytics/overview');
  await req(admin,'PUT','/admin/permissions',{...permission,role:'PATIENT',feature:'PROFILE',operation:'READ',allowed:true});await req(outsider,'GET',`/patients/${pid}/medical-history`,undefined,403);
  console.log('PASS: real HTTP/database nurse and patient workflows, onboarding isolation, private documents, shifts, vacation conflicts, visit acceptance/verification/completion, feedback, computed scores, payment deduplication, prescription PDF, doctor appointments and certificate approval.');

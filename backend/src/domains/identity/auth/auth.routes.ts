@@ -27,6 +27,7 @@ import {
   registerInvitedSchema,
   mfaCodeSchema,
   verifyOtpSchema, 
+  verifyPortalMfaSchema,
   resendOtpSchema, 
   loginSchema, 
   googleLoginSchema,
@@ -49,7 +50,7 @@ router.post('/refresh', validateRequest({ body: refreshTokenSchema }), refreshCo
 router.post('/logout', validateRequest({ body: refreshTokenSchema }), logoutController);
 router.post('/forgot-password', validateRequest({ body: forgotPasswordSchema }), forgotPasswordController);
 router.post('/reset-password', validateRequest({ body: resetPasswordSchema }), resetPasswordController);
-router.post('/verify-mfa-login', validateRequest({ body: verifyOtpSchema }), verifyMfaLoginController);
+router.post('/verify-mfa-login', validateRequest({ body: verifyPortalMfaSchema }), verifyMfaLoginController);
 
 // Protected endpoints
 router.get('/me', protect as any, getMeController);

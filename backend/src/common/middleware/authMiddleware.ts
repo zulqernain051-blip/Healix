@@ -48,13 +48,30 @@ export const protect = asyncHandler(async (req: AuthenticatedRequest, _res: Resp
     if (user.status === 'SUSPENDED') {
       throw new AppError('Your account has been suspended. Please contact support.', 403);
     }
-    // Pending nurses can finish their own profile and submit verification documents only.
+    // Pending clinicians can finish their own verification & submit/resubmit credentials only.
+    const cleanUrl = req.originalUrl.split('?')[0];
     const nursePath = user.nurse ? `/api/v1/nurses/${user.nurse.id}` : '';
-    const onboardingPath = user.role === 'NURSE' && user.status === 'PENDING_VERIFICATION' && (
-      req.originalUrl.split('?')[0] === '/api/v1/auth/me' || (nursePath && req.originalUrl.split('?')[0].startsWith(nursePath + '/') &&
-      /^\/(profile|qualifications(?:\/[^/]+)?|specializations(?:\/[^/]+\/certificate)?|photo|verification(?:\/(upload|file))?|documents\/[^/]+)$/.test(req.originalUrl.split('?')[0].slice(nursePath.length)))
+    const doctorDocPrefix = user.doctor ? `/api/v1/doctors/${user.doctor.id}/documents/` : '';
+    const nurseOnboarding = user.role === 'NURSE' && user.status === 'PENDING_VERIFICATION' && (
+      /^\/api\/v1\/auth\/(me|change-password|mfa\/(enable|verify-enable|request-disable|disable))$/.test(cleanUrl) || (nursePath && cleanUrl.startsWith(nursePath + '/') &&
+      /^\/(profile|qualifications(?:\/[^/]+)?|specializations(?:\/[^/]+\/certificate)?|photo|verification(?:\/(upload|file|resubmit))?|documents\/[^/]+)$/.test(cleanUrl.slice(nursePath.length)))
     );
-    if (user.status !== 'ACTIVE' && !onboardingPath) {
+    const doctorOnboarding = user.role === 'DOCTOR' && user.status === 'PENDING_VERIFICATION' && (
+      cleanUrl === '/api/v1/auth/me' ||
+      cleanUrl === '/api/v1/doctors/me/verification' ||
+      cleanUrl === '/api/v1/doctors/me/verification/file' ||
+      cleanUrl === '/api/v1/doctors/me/verification/resubmit' ||
+      (doctorDocPrefix && cleanUrl.startsWith(doctorDocPrefix))
+    );
+    const paramedicDocPrefix = user.paramedic ? `/api/v1/paramedics/${user.paramedic.id}/documents/` : '';
+    const paramedicOnboarding = user.role === 'PARAMEDIC' && user.status === 'PENDING_VERIFICATION' && (
+      cleanUrl === '/api/v1/auth/me' ||
+      cleanUrl === '/api/v1/paramedics/me/verification' ||
+      cleanUrl === '/api/v1/paramedics/me/verification/file' ||
+      cleanUrl === '/api/v1/paramedics/me/verification/resubmit' ||
+      (paramedicDocPrefix && cleanUrl.startsWith(paramedicDocPrefix))
+    );
+    if (user.status !== 'ACTIVE' && !nurseOnboarding && !doctorOnboarding && !paramedicOnboarding) {
       throw new AppError('Your account is pending verification.', 403);
     }
 

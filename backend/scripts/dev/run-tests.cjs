@@ -24,7 +24,7 @@ async function main() {
   console.log('Running tests in an isolated, temporary PostgreSQL schema.');
   const command = workflow
    ? [path.join(root, 'scripts/dev/run-typescript.cjs'), path.join(root, 'scripts/manual-tests', workflow)]
-   : [require.resolve('jest/bin/jest'), '--runInBand', ...args];
+   : ['-e', 'require("jest").run(process.argv.slice(1))', '--', '--runInBand', ...args];
   const result = spawnSync(process.execPath, command, { cwd: root, env, stdio: 'inherit' });
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;

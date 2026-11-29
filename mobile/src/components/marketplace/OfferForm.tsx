@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { PriceType, SubmitOfferDto, NurseOffer } from '../../types/marketplace';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../theme';
 import { localDateTime } from '../../utils/dates';
+import { DateField, TimeField } from '../common/DateTimeField';
 
 // Derived from backend validation: submitOfferSchema
 const offerSchema = z.object({
@@ -66,8 +67,23 @@ export const OfferForm: React.FC<Props> = ({ onSubmit, isSubmitting, defaultProp
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{initialOffer ? 'Update your offer' : 'Submit an Offer'}</Text>
-      <TextInput mode="outlined" label="Start date (YYYY-MM-DD)" value={startDate} onChangeText={setStartDate} style={styles.input} textColor={COLORS.textDark} />
-      <TextInput mode="outlined" label="Start time (HH:mm, device time zone)" value={startTime} onChangeText={setStartTime} style={styles.input} textColor={COLORS.textDark} />
+      <View style={styles.field}>
+        <DateField
+          label="Start date (YYYY-MM-DD)"
+          value={startDate}
+          minDate={new Date().toISOString().split('T')[0]}
+          onChangeText={setStartDate}
+          style={styles.input}
+        />
+      </View>
+      <View style={styles.field}>
+        <TimeField
+          label="Start time (HH:mm, device time zone)"
+          value={startTime}
+          onChangeText={setStartTime}
+          style={styles.input}
+        />
+      </View>
       
       <View style={styles.field}>
         <Text style={styles.label}>Rate Type</Text>

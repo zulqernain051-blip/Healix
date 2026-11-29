@@ -2,18 +2,18 @@
 import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import React from 'react';
-import { SafeAreaView, StyleSheet, View, Text, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, Text, ScrollView, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
-import { navigate } from '../../../utils/navigation';
 import { usePatientProfile } from '../../../hooks/usePatient';
 import { PatientMedicalSummaryCard } from '../../../components/nurse/PatientMedicalSummaryCard';
 import { EmptyState } from '../../../components/common/EmptyState';
-import { ErrorState } from '../../../components/common/ErrorState';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { SPACING, TYPOGRAPHY } from '../../../theme';
+import { Button } from 'react-native-paper';
+import { navigate } from '../../../utils/navigation';
 
 export default function PatientDetailScreen() {
-  const { dark: isDarkTheme } = useAppTheme();
-
   const { colors: COLORS } = useAppTheme();
   const styles = useThemeValue(createStyles);
 
@@ -22,16 +22,10 @@ export default function PatientDetailScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigate('/(nurse)/patients')} style={{ marginRight: 12 }}>
-            <Text style={{ color: COLORS.textDark, fontSize: 24 }}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>Loading...</Text>
-        </View>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+        <ClinicalHeader showBack eyebrow="PATIENT PROFILE" title="Medical Summary" />
         <View style={styles.centered}>
-          <ActivityIndicator color={COLORS.emerald} size="large" />
+          <ActivityIndicator color={COLORS.navy} size="large" />
         </View>
       </SafeAreaView>
     );
@@ -39,14 +33,8 @@ export default function PatientDetailScreen() {
 
   if (error || !patientProfile) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigate('/(nurse)/patients')} style={{ marginRight: 12 }}>
-            <Text style={{ color: COLORS.textDark, fontSize: 24 }}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>Patient Medical Profile</Text>
-        </View>
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+        <ClinicalHeader showBack eyebrow="PATIENT PROFILE" title="Patient Medical Profile" />
         <EmptyState title="Patient Not Found" subtitle="Could not retrieve details for this patient." />
       </SafeAreaView>
     );
@@ -62,16 +50,16 @@ export default function PatientDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigate('/(nurse)/patients')} style={{ marginRight: 12 }}>
-          <Text style={{ color: COLORS.textDark, fontSize: 24 }}>‹</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>{formattedPatient.patientName}</Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <ClinicalHeader
+        showBack
+        eyebrow="PATIENT CLINICAL CHART"
+        title={formattedPatient.patientName}
+        subtitle={`${formattedPatient.gender} · DOB: ${formattedPatient.dob}`}
+      />
       <ScrollView contentContainerStyle={{ padding: SPACING.lg }}>
         <PatientMedicalSummaryCard patient={formattedPatient} />
+        <Button mode="contained" style={{ marginTop: SPACING.lg }} onPress={() => navigate(`/(nurse)/patients/${id}/history`)}>Open and record medical history</Button>
       </ScrollView>
     </SafeAreaView>
   );

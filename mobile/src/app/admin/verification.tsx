@@ -3,7 +3,8 @@ import type { ThemeColors } from '../../theme';
 
 import { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, SafeAreaView, StatusBar, FlatList, Platform } from 'react-native';
-import { Card, Button, Chip, Divider, Portal, Dialog, TextInput as PaperTextInput } from 'react-native-paper';
+import { Card, Button, Chip, Divider, Portal, TextInput as PaperTextInput } from 'react-native-paper';
+import { ClinicalDialog as Dialog } from '../../components/common/ClinicalDialog';
 import { navigate } from '../../utils/navigation';
 import { useAdminPendingNurses, useAdminPendingDoctors, useApproveNurse, useRejectNurse, useApproveDoctor, useRejectDoctor } from '../../hooks/useAdmin';
 import { SPACING, RADIUS } from '../../theme';

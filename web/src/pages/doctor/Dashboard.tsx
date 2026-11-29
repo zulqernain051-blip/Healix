@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../store/auth';
 import { Clock, ShieldAlert } from 'lucide-react';
 
-export default function Dashboard({ onSelectCase }: { onSelectCase: (caseId: string) => void }) {
+export default function Dashboard({ onSelectCase, onOpenCredentials }: { onSelectCase: (caseId: string) => void; onOpenCredentials?: () => void }) {
   const [queue, setQueue] = useState<any[]>([]);
   const [urgent, setUrgent] = useState<any[]>([]);
+  const [verification, setVerification] = useState<any>(null);
   const [filter, setFilter] = useState<'ALL' | 'HIGH'>('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -13,6 +14,14 @@ export default function Dashboard({ onSelectCase }: { onSelectCase: (caseId: str
   const [emergency, setEmergency] = useState({ awaiting: 0, trips: 0 });
   const refresh = useCallback(async () => {
     try {
+      const ver = await api('GET', '/doctors/me/verification').catch(() => null);
+      setVerification(ver);
+      if (ver && ver.verificationStatus !== 'VERIFIED') {
+        setQueue([]);
+        setUrgent([]);
+        setError('');
+        return;
+      }
       const [assigned, alerts] = await Promise.all([api('GET', '/doctors/queue'), api('GET', '/doctors/queue/high-risk')]);
       setQueue(assigned); setUrgent(alerts); setError('');
       // Emergencies assigned by an administrator do not appear in the case queue, so surface them here.
@@ -36,6 +45,25 @@ export default function Dashboard({ onSelectCase }: { onSelectCase: (caseId: str
   const activeQueue = filter === 'ALL' ? queue : urgent;
   return <div className="page">
     <div className="page-header"><h2 className="page-title">Doctor Dashboard</h2><p className="page-subtitle">Review assigned cases, respond to urgent broadcasts, and record clinical decisions.</p><button className="btn btn-ghost" disabled={!!pending} onClick={() => void refresh()}>Refresh cases</button></div>
+    {verification && verification.verificationStatus !== 'VERIFIED' && (
+      <div className="card" role="alert" style={{ borderColor: verification.verificationStatus === 'REVOKED' || verification.verificationStatus === 'REJECTED' ? 'var(--red)' : 'var(--amber)', marginBottom: '16px' }}>
+        <strong style={{ color: verification.verificationStatus === 'REVOKED' || verification.verificationStatus === 'REJECTED' ? 'var(--red)' : 'var(--amber)' }}>
+          {verification.verificationStatus === 'REVOKED'
+            ? 'PMDC Credentials Revoked — Re-Verification Required'
+            : verification.verificationStatus === 'REJECTED'
+              ? 'PMDC Application Rejected — Re-Verification Required'
+              : 'PMDC Verification Pending Admin Review'}
+        </strong>
+        {(verification.revocationReason || verification.rejectionReason) && (
+          <p style={{ marginTop: '6px' }}>Reason: {verification.revocationReason || verification.rejectionReason}</p>
+        )}
+        {onOpenCredentials && (
+          <button className="btn btn-primary btn-sm" style={{ marginTop: '8px' }} onClick={onOpenCredentials}>
+            Open PMDC &amp; Verification
+          </button>
+        )}
+      </div>
+    )}
     {(emergency.awaiting > 0 || emergency.trips > 0) && <div className="card" role="alert" style={{ borderColor: 'var(--red)', color: 'var(--red)' }}><strong>Emergency assigned to you</strong><p>{[emergency.awaiting ? `${emergency.awaiting} emergency case(s) need your transport decision` : '', emergency.trips ? `${emergency.trips} ambulance trip(s) in progress` : ''].filter(Boolean).join(' · ')}. Open <strong>Dispatches &amp; Admissions</strong> in the sidebar.</p></div>}
     <div className="tab-bar"><button className={`tab-btn ${filter === 'ALL' ? 'active' : ''}`} onClick={() => setFilter('ALL')}>My cases ({queue.length})</button><button className={`tab-btn ${filter === 'HIGH' ? 'active' : ''}`} onClick={() => setFilter('HIGH')}>High & critical risk ({urgent.length})</button></div>
     {error && <div className="card" role="alert" style={{ color: 'var(--red)' }}>{error}<button className="btn btn-ghost" onClick={() => void refresh()}>Retry</button></div>}

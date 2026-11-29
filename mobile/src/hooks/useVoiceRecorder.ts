@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { appAlert } from '../components/common/AppDialogs';
 export function useVoiceRecorder(onRecorded: (uri: string, durationMs: number) => void | Promise<void>) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const state = useAudioRecorderState(recorder);
@@ -17,7 +18,8 @@ export function useVoiceRecorder(onRecorded: (uri: string, durationMs: number) =
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch (err) {
-      Alert.alert('Recording unavailable', err instanceof Error ? err.message : 'Could not start recording.');
+      await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      appAlert('Recording unavailable', err instanceof Error ? err.message : 'Could not start recording.');
     } finally { pending.current = false; setBusy(false); }
   };
   const stopRecording = async (cancel = false) => {
@@ -26,11 +28,17 @@ export function useVoiceRecorder(onRecorded: (uri: string, durationMs: number) =
     try {
       const duration = recorder.getStatus().durationMillis;
       await recorder.stop();
-      await setAudioModeAsync({ allowsRecording: false });
-      if (!cancel && recorder.uri) await onRecorded(recorder.uri, duration);
+      if (!cancel) {
+        if (!recorder.uri) throw new Error('No recording was saved. Try recording again.');
+        await onRecorded(recorder.uri, duration);
+      }
     } catch (err) {
-      Alert.alert('Voice message failed', err instanceof Error ? err.message : 'Could not finish recording.');
-    } finally { pending.current = false; setBusy(false); }
+      appAlert('Voice recording failed', err instanceof Error ? err.message : 'Could not finish recording.');
+    } finally {
+      await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      pending.current = false;
+      setBusy(false);
+    }
   };
   return { isRecording: state.isRecording, recordingDuration: state.durationMillis, busy, startRecording, stopRecording };
 }

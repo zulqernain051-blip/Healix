@@ -10,6 +10,7 @@ import { useListingOffers, useSelectOffer, useRejectOffer, useFavoriteNurses, us
 import { useAuthStore } from '../../../store/auth';
 import { marketplaceApi } from '../../../api/marketplace.api';
 import { OfferCard } from '../../../components/marketplace/OfferCard';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { SPACING, TYPOGRAPHY } from '../../../theme';
 
 /**
@@ -63,28 +64,37 @@ export default function ListingOffersScreen() {
 
   if (isLoading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={COLORS.primaryText} size="large" />
-        <Text style={styles.loadingText}>Loading offers...</Text>
+      <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
+        <ClinicalHeader showBack eyebrow="NURSE MARKETPLACE" title="Review Offers" />
+        <View style={styles.centered}>
+          <ActivityIndicator color={COLORS.primaryText} size="large" />
+          <Text style={styles.loadingText}>Loading offers...</Text>
+        </View>
       </View>
     );
   }
 
   if (error) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.errorText}>Failed to load offers</Text>
-        <Text style={styles.errorDetail}>{(error as Error).message}</Text>
+      <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
+        <ClinicalHeader showBack eyebrow="NURSE MARKETPLACE" title="Review Offers" />
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>Failed to load offers</Text>
+          <Text style={styles.errorDetail}>{(error as Error).message}</Text>
+        </View>
       </View>
     );
   }
 
   if (!offers || offers.length === 0) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyIcon}>⏳</Text>
-        <Text style={styles.emptyText}>Waiting for nurse offers...</Text>
-        <Text style={styles.emptySubtext}>Offers will appear here as nurses respond to your listing.</Text>
+      <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
+        <ClinicalHeader showBack eyebrow="NURSE MARKETPLACE" title="Review Offers" />
+        <View style={styles.centered}>
+          <Text style={styles.emptyIcon}>⏳</Text>
+          <Text style={styles.emptyText}>Waiting for nurse offers...</Text>
+          <Text style={styles.emptySubtext}>Offers will appear here as nurses respond to your listing.</Text>
+        </View>
       </View>
     );
   }
@@ -95,9 +105,14 @@ export default function ListingOffersScreen() {
   }, {})).sort((left, right) => (right[0]?.bestMatchScore ?? 0) - (left[0]?.bestMatchScore ?? 0));
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Review Offers</Text>
-      <Text style={styles.subtitle}>{offers.length} offer{offers.length !== 1 ? 's' : ''} received</Text>
+    <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
+      <ClinicalHeader
+        showBack
+        eyebrow="OFFER COMPARISON"
+        title="Review Offers"
+        subtitle={`${offers.length} offer${offers.length !== 1 ? 's' : ''} received`}
+      />
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
 
       {offersByNurse.map((nurseOffers) => <View key={nurseOffers[0].nurseId}>
         <Text style={styles.nurseHeading}>{nurseOffers[0].nurse?.user?.fullName || 'Nurse'} · {nurseOffers.length} offer{nurseOffers.length === 1 ? '' : 's'}</Text>
@@ -114,6 +129,7 @@ export default function ListingOffersScreen() {
         />)}
       </View>)}
     </ScrollView>
+    </View>
   );
 }
 

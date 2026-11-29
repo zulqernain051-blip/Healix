@@ -2,13 +2,15 @@
 import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 
-import { SafeAreaView, StyleSheet, View, Text, FlatList, TouchableOpacity, StatusBar } from 'react-native';
+import { StyleSheet, View, Text, FlatList, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from 'react-native-paper';
 import { navigate } from '../../../utils/navigation';
 import { useAuthStore } from '../../../store/auth';
 import { useNurseVisits } from '../../../hooks/useVisits';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { LoadingState } from '../../../components/common/LoadingState';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 
 
 export default function PatientsListScreen() {
@@ -45,12 +47,14 @@ export default function PatientsListScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
-      <View style={styles.header}>
-        <Text style={styles.title}>Assigned Patients Directory</Text>
-        <Text style={styles.subtitle}>Patients registered for your home care visits</Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <ClinicalHeader
+        showBack
+        eyebrow="NURSE CASELOAD"
+        title="Assigned Patients"
+        subtitle="Patients registered for your home care visits"
+        roundedBottom
+      />
 
       <View style={styles.body}>
         {patientList.length === 0 ? (

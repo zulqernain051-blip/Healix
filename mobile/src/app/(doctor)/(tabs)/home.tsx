@@ -1,13 +1,13 @@
 import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, StatusBar } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, TouchableOpacity, StatusBar, Platform } from 'react-native';
 import { Button, Card } from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { navigate } from '../../../utils/navigation';
 import { useAuthStore } from '../../../store/auth';
-import { useDoctorQueue, useDoctorHighRiskQueue, useStartCaseReview } from '../../../hooks/useDoctor';
+import { useDoctorQueue, useDoctorHighRiskQueue, useStartCaseReview, useDoctorVerification } from '../../../hooks/useDoctor';
 import { ThemeToggleButton } from '../../../components/common/AppearanceSettings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../../theme';
 import { AssignedEmergencyBanner } from '../../../components/emergency/AssignedEmergencyBanner';
@@ -15,16 +15,21 @@ import { AssignedEmergencyBanner } from '../../../components/emergency/AssignedE
 export default function DoctorDashboard() {
   const { colors: COLORS } = useAppTheme();
   const styles = useThemeValue(createStyles);
+  const insets = useSafeAreaInsets();
+  const topPad = Platform.OS === 'web' ? SPACING.lg : Math.max(insets.top, StatusBar.currentHeight ?? 24) + SPACING.sm;
 
   const user = useAuthStore(s => s.user);
   const [filter, setFilter] = useState<'ALL' | 'HIGH'>('ALL');
   const [actionError, setActionError] = useState('');
-  const queue = useDoctorQueue();
-  const alerts = useDoctorHighRiskQueue();
+  const verification = useDoctorVerification();
+  const verificationStatus = verification.data?.verificationStatus || user?.doctor?.verificationStatus || 'VERIFIED';
+  const isVerifiedDoctor = verificationStatus === 'VERIFIED';
+  const queue = useDoctorQueue(isVerifiedDoctor);
+  const alerts = useDoctorHighRiskQueue(isVerifiedDoctor);
   const start = useStartCaseReview();
   const selected = filter === 'ALL' ? queue : alerts;
   const cases = selected.data || [];
-  const refresh = () => Promise.all([queue.refetch(), alerts.refetch()]);
+  const refresh = () => Promise.all([verification.refetch(), ...(isVerifiedDoctor ? [queue.refetch(), alerts.refetch()] : [])]);
 
   const open = async (id: string, status: string) => {
     setActionError('');
@@ -45,7 +50,7 @@ export default function DoctorDashboard() {
   }).length;
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['left', 'right']}>
       <StatusBar barStyle="light-content" />
       <ScrollView
         contentContainerStyle={styles.content}
@@ -58,7 +63,7 @@ export default function DoctorDashboard() {
         }
       >
         {/* Clinical Navy Hero Banner */}
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: topPad }]}>
           <View style={styles.headerTopRow}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.eyebrow}>CONSULTANT TRIAGE</Text>
@@ -89,6 +94,35 @@ export default function DoctorDashboard() {
         </View>
 
         <View style={styles.body}>
+          {!isVerifiedDoctor && (
+            <Card style={[styles.card, { borderColor: verificationStatus === 'REVOKED' || verificationStatus === 'REJECTED' ? COLORS.red : COLORS.amber, borderWidth: 1.5, backgroundColor: verificationStatus === 'REVOKED' || verificationStatus === 'REJECTED' ? COLORS.redLight : COLORS.amberLight }]}>
+              <Card.Content style={{ gap: 8 }}>
+                <Text style={{ color: verificationStatus === 'REVOKED' || verificationStatus === 'REJECTED' ? COLORS.red : COLORS.amber, fontWeight: '800', fontSize: 14 }}>
+                  {verificationStatus === 'REVOKED'
+                    ? 'PMDC Credentials Revoked — Re-Verification Required'
+                    : verificationStatus === 'REJECTED'
+                      ? 'PMDC Application Rejected — Action Required'
+                      : 'PMDC Verification Pending Admin Review'}
+                </Text>
+                {!!(verification.data?.revocationReason || verification.data?.rejectionReason) && (
+                  <Text style={{ color: COLORS.textDark, fontSize: 12.5 }}>
+                    Reason: {verification.data?.revocationReason || verification.data?.rejectionReason}
+                  </Text>
+                )}
+                <Button
+                  mode="contained"
+                  buttonColor={COLORS.navy}
+                  textColor={COLORS.onAccent}
+                  compact
+                  onPress={() => navigate('/(doctor)/verification')}
+                  style={{ alignSelf: 'flex-start' }}
+                >
+                  Re-Verify PMDC &amp; Upload Documents
+                </Button>
+              </Card.Content>
+            </Card>
+          )}
+
           <AssignedEmergencyBanner />
 
           {/* Quick Clinical Shortcuts */}

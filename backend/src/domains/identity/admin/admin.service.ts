@@ -139,10 +139,11 @@ export class AdminService {
     const nurse = await AdminRepository.findAllNurses();
     const target = nurse.find(n => n.id === nurseId);
     if (!target) throw new AppError('Nurse not found', HTTP_STATUS.NOT_FOUND);
-    if (target.verificationStatus !== 'PENDING') {
-      throw new AppError('Only PENDING nurses can be approved', HTTP_STATUS.BAD_REQUEST);
+    if (target.verificationStatus === 'VERIFIED') {
+      throw new AppError('Nurse is already verified', HTTP_STATUS.BAD_REQUEST);
     }
 
+    const wasRevokedOrRejected = target.verificationStatus === 'REVOKED' || target.verificationStatus === 'REJECTED';
     const result = await AdminRepository.approveNurse(nurseId);
     await AdminRepository.createAuditLog({
       adminId: adminUser.id,
@@ -150,6 +151,7 @@ export class AdminService {
       action: 'NURSE_APPROVED',
       entityType: 'NURSE',
       entityId: nurseId,
+      ...(wasRevokedOrRejected ? { reason: `Re-verified and restored from ${target.verificationStatus}` } : {}),
     });
     return result;
   }
@@ -207,10 +209,11 @@ export class AdminService {
     const doctors = await AdminRepository.findAllDoctors();
     const target = doctors.find(d => d.id === doctorId);
     if (!target) throw new AppError('Doctor not found', HTTP_STATUS.NOT_FOUND);
-    if (target.verificationStatus !== 'PENDING') {
-      throw new AppError('Only PENDING doctors can be approved', HTTP_STATUS.BAD_REQUEST);
+    if (target.verificationStatus === 'VERIFIED') {
+      throw new AppError('Doctor is already verified', HTTP_STATUS.BAD_REQUEST);
     }
 
+    const wasRevokedOrRejected = target.verificationStatus === 'REVOKED' || target.verificationStatus === 'REJECTED';
     const result = await AdminRepository.approveDoctor(doctorId);
     await AdminRepository.createAuditLog({
       adminId: adminUser.id,
@@ -218,6 +221,7 @@ export class AdminService {
       action: 'DOCTOR_APPROVED',
       entityType: 'DOCTOR',
       entityId: doctorId,
+      ...(wasRevokedOrRejected ? { reason: `Re-verified and restored from ${target.verificationStatus}` } : {}),
     });
     return result;
   }
@@ -257,6 +261,76 @@ export class AdminService {
       action: 'DOCTOR_REVOKED',
       entityType: 'DOCTOR',
       entityId: doctorId,
+      reason,
+    });
+    return result;
+  }
+
+  // ─── PARAMEDIC CREDENTIAL MANAGEMENT ─────────────────────────────────────────
+  static async getPendingParamedics() {
+    return AdminRepository.findPendingParamedics();
+  }
+
+  static async getAllParamedics(status?: string) {
+    return AdminRepository.findAllParamedics(status);
+  }
+
+  static async approveParamedic(paramedicId: string, adminUser: any) {
+    const paramedics = await AdminRepository.findAllParamedics();
+    const target = paramedics.find(p => p.id === paramedicId);
+    if (!target) throw new AppError('Paramedic not found', HTTP_STATUS.NOT_FOUND);
+    if (target.verificationStatus === 'VERIFIED') {
+      throw new AppError('Paramedic is already verified', HTTP_STATUS.BAD_REQUEST);
+    }
+
+    const wasRevokedOrRejected = target.verificationStatus === 'REVOKED' || target.verificationStatus === 'REJECTED';
+    const result = await AdminRepository.approveParamedic(paramedicId);
+    await AdminRepository.createAuditLog({
+      adminId: adminUser.id,
+      targetUserId: target.userId,
+      action: 'PARAMEDIC_APPROVED',
+      entityType: 'PARAMEDIC',
+      entityId: paramedicId,
+      ...(wasRevokedOrRejected ? { reason: `Re-verified and restored from ${target.verificationStatus}` } : {}),
+    });
+    return result;
+  }
+
+  static async rejectParamedic(paramedicId: string, reason: string, adminUser: any) {
+    const paramedics = await AdminRepository.findAllParamedics();
+    const target = paramedics.find(p => p.id === paramedicId);
+    if (!target) throw new AppError('Paramedic not found', HTTP_STATUS.NOT_FOUND);
+    if (target.verificationStatus !== 'PENDING') {
+      throw new AppError('Only PENDING paramedics can be rejected', HTTP_STATUS.BAD_REQUEST);
+    }
+
+    const result = await AdminRepository.rejectParamedic(paramedicId);
+    await AdminRepository.createAuditLog({
+      adminId: adminUser.id,
+      targetUserId: target.userId,
+      action: 'PARAMEDIC_REJECTED',
+      entityType: 'PARAMEDIC',
+      entityId: paramedicId,
+      reason,
+    });
+    return result;
+  }
+
+  static async revokeParamedic(paramedicId: string, reason: string, adminUser: any) {
+    const paramedics = await AdminRepository.findAllParamedics();
+    const target = paramedics.find(p => p.id === paramedicId);
+    if (!target) throw new AppError('Paramedic not found', HTTP_STATUS.NOT_FOUND);
+    if (target.verificationStatus !== 'VERIFIED') {
+      throw new AppError('Only VERIFIED paramedics can be revoked', HTTP_STATUS.BAD_REQUEST);
+    }
+
+    const result = await AdminRepository.revokeParamedic(paramedicId);
+    await AdminRepository.createAuditLog({
+      adminId: adminUser.id,
+      targetUserId: target.userId,
+      action: 'PARAMEDIC_REVOKED',
+      entityType: 'PARAMEDIC',
+      entityId: paramedicId,
       reason,
     });
     return result;

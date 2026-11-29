@@ -1,13 +1,14 @@
 import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import { useState } from 'react';
-import { StyleSheet, View, ScrollView, RefreshControl, StatusBar } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View, ScrollView, RefreshControl, StatusBar, Platform } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { Text } from 'react-native-paper';
 import { navigate } from '../../../utils/navigation';
 import { useAuthStore } from '../../../store/auth';
-import { useNurseProfile, useNurseScore, useNurseReviews } from '../../../hooks/useNurse';
+import { useNurseProfile, useNurseScore, useNurseReviews, useNurseVerification } from '../../../hooks/useNurse';
 import { useNurseVisits } from '../../../hooks/useVisits';
 import { NurseScoreCard } from '../../../components/nurse/NurseScoreCard';
 import { NurseReviewCard } from '../../../components/nurse/NurseReviewCard';
@@ -19,17 +20,22 @@ import { ErrorState } from '../../../components/common/ErrorState';
 import { NurseQuickActions } from '../../../components/nurse/NurseQuickActions';
 import { PendingContractsBanner } from '../../../components/contracts/PendingContractsBanner';
 import { ThemeToggleButton } from '../../../components/common/AppearanceSettings';
+import { Button } from 'react-native-paper';
+import { SPACING, RADIUS } from '../../../theme';
 
 export default function NurseHomeScreen() {
   const { dark: isDarkTheme } = useAppTheme();
 
   const { colors: COLORS } = useAppTheme();
   const styles = useThemeValue(createStyles);
+  const insets = useSafeAreaInsets();
+  const topPad = Platform.OS === 'web' ? 16 : Math.max(insets.top, StatusBar.currentHeight ?? 24) + 10;
 
   const { user, accessToken } = useAuthStore();
   const nurseId = user?.nurseId;
   const token = accessToken;
   const { data: profile, isLoading: loadingProfile, error: profileError, refetch: refetchProfile } = useNurseProfile(nurseId || '');
+  const { data: verification, refetch: refetchVerification } = useNurseVerification(nurseId || '');
   const { data: assignedVisits, isLoading: loadingVisits, error: visitsError, refetch: refetchVisits } = useNurseVisits(nurseId || '');
   const { data: nurseScore, error: scoreError, refetch: refetchScore } = useNurseScore(nurseId || '');
   const { data: nurseReviews, error: reviewsError, refetch: refetchReviews } = useNurseReviews(nurseId || '');
@@ -45,6 +51,7 @@ export default function NurseHomeScreen() {
     setRefreshing(true);
     await Promise.all([
       refetchProfile(),
+      refetchVerification(),
       refetchVisits(),
       refetchScore(),
       refetchReviews(),
@@ -72,13 +79,21 @@ export default function NurseHomeScreen() {
   if (error) return <ErrorState error={error} onRetry={onRefresh} />;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <StatusBar barStyle="light-content" />
-      
-      {/* Header Greeting (Clinical Navy Background) */}
-      <View style={styles.headerBox}>
+
+      {/* Header Greeting (Top Blue Clinical Navy Gradient) */}
+      <LinearGradient
+        colors={[COLORS.navyDark, COLORS.navy]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.headerBox, { paddingTop: topPad }]}
+      >
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
           <View style={{ flex: 1 }}>
+            <Text style={{ color: COLORS.accentBlue, fontSize: 10, fontWeight: '800', letterSpacing: 1, marginBottom: 2 }}>
+              HEALIX NURSE PORTAL
+            </Text>
             <Text style={styles.greetingTitle}>Welcome back, {user?.fullName || 'Nurse'}</Text>
             <Text style={styles.greetingSub}>
               Nurse account · {profile?.available ? '🟢 Available for Visits' : '🔴 Currently Unavailable'}
@@ -86,7 +101,7 @@ export default function NurseHomeScreen() {
           </View>
           <ThemeToggleButton compact inverse />
         </View>
-      </View>
+      </LinearGradient>
 
       <ScrollView
         style={styles.scroll}
@@ -94,6 +109,49 @@ export default function NurseHomeScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.emerald} colors={[COLORS.navy]} />}
       >
+        {(profile?.verificationStatus && profile.verificationStatus !== 'VERIFIED') || (verification?.verificationStatus && verification.verificationStatus !== 'VERIFIED') ? (
+          (() => {
+            const vStatus = verification?.verificationStatus || profile?.verificationStatus || 'PENDING';
+            const isRevoked = vStatus === 'REVOKED' || vStatus === 'REJECTED';
+            const reason = vStatus === 'REVOKED'
+              ? (verification?.revocationReason || profile?.revocationReason)
+              : (verification?.rejectionReason || profile?.rejectionReason);
+            return (
+              <View style={{
+                marginHorizontal: SPACING.lg,
+                marginTop: SPACING.md,
+                padding: SPACING.md,
+                borderRadius: RADIUS.lg,
+                backgroundColor: isRevoked ? COLORS.redLight : COLORS.amberLight,
+                borderWidth: 1,
+                borderColor: isRevoked ? COLORS.red : COLORS.amber,
+                gap: 6,
+              }}>
+                <Text style={{ color: isRevoked ? COLORS.red : COLORS.amber, fontWeight: '800', fontSize: 13 }}>
+                  {vStatus === 'REVOKED'
+                    ? 'PNC Credentials Revoked — Re-Verification Required'
+                    : vStatus === 'REJECTED'
+                      ? 'Credential Verification Rejected — Action Needed'
+                      : 'PNC Verification Pending Admin Review'}
+                </Text>
+                {!!reason && (
+                  <Text style={{ color: COLORS.textDark, fontSize: 12.5 }}>Note: {reason}</Text>
+                )}
+                <Button
+                  mode="contained"
+                  compact
+                  buttonColor={isRevoked ? COLORS.red : COLORS.navy}
+                  textColor={COLORS.onAccent}
+                  onPress={() => navigate('/(nurse)/profile/verification')}
+                  style={{ alignSelf: 'flex-start', marginTop: 4 }}
+                >
+                  {isRevoked ? 'Re-Verify & Upload Documents' : 'View Verification Status'}
+                </Button>
+              </View>
+            );
+          })()
+        ) : null}
+
         <PendingContractsBanner role="nurse" profileId={nurseId} />
 
         {/* Quick Actions */}

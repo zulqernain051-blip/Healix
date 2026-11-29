@@ -22,13 +22,14 @@ export class MfaLoginService {
     return crypto.randomBytes(40).toString('hex');
   }
 
-  static async verifyMfaLogin(emailOrPhone: string, code: string, deviceInfo: string, ipAddress: string) {
+  static async verifyMfaLogin(emailOrPhone: string, code: string, deviceInfo: string, ipAddress: string, portalRole?: 'ADMIN' | 'DOCTOR') {
     emailOrPhone = emailOrPhone.trim().toLowerCase();
     const user = await AuthRepository.findUserByEmailOrPhone(emailOrPhone);
     if (!user) throw new AppError('User not found', 404);
 
     if (user.emailVerificationRequired && !user.emailVerifiedAt) throw new AppError('Verify your email before using Healix.', 403);
     if (user.deletedAt) throw new AppError('Account is unavailable.', 403);
+    if (portalRole && user.role !== portalRole) throw new AppError('This account belongs to a different portal. Choose the matching role and sign in again.', 403);
     if (!user.mfaEnabled) throw new AppError('MFA is not enabled for this user', 400);
 
     if (user.status !== 'ACTIVE' && !(user.role === 'NURSE' && user.status === 'PENDING_VERIFICATION')) throw new AppError('Your account is not active.', 403);
@@ -39,7 +40,6 @@ export class MfaLoginService {
       OtpAttempts.fail(user.id, 'MFA_LOGIN');
       throw new AppError('Invalid or expired MFA code', 400);
     }
-
     await AuthRepository.consumeOtp(activeOtp.id);
     OtpAttempts.reset(user.id, 'MFA_LOGIN');
 

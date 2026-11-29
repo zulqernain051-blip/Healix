@@ -26,6 +26,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // Register global API routes
 app.use('/api', apiRouter);
+app.use('/api', (_req, res) => { res.status(404).json({ success: false, message: 'This endpoint is unavailable.' }); });
 
 // Health-check router to verify server status
 app.use('/health', healthRouter);
@@ -34,8 +35,9 @@ app.use('/health', healthRouter);
 const webDistPath = path.resolve(__dirname, '../../web/dist');
 app.use(express.static(webDistPath));
 
-// Serve media uploads publicly
-app.use('/uploads', express.static(path.join(process.cwd(), 'public', 'uploads')));
+// Only public profile photos are served directly. Chat files use the authenticated API.
+app.use('/uploads/nurses', express.static(path.join(process.cwd(), 'public', 'uploads', 'nurses')));
+app.use('/uploads', (_req, res) => { res.sendStatus(404); });
 
 // Fallback all non-API requests to index.html for SPA routing
 app.get('*', (req, res, next) => {

@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../../../common/config';
 import { ChatRepository } from './chat.repository';
 import { AuthRepository } from '../../identity/auth/auth.repository';
+import { logger } from '../../../common/utils/logger';
 
 export class ChatSocketService {
   private static io: SocketIOServer;
@@ -42,6 +43,7 @@ export class ChatSocketService {
     });
 
     this.io.on('connection', (socket: Socket) => {
+      socket.on('error', (error: Error) => logger.warn('Chat connection error: ' + error.message));
       const userId = (socket as any).userId;
       const validateSession = async () => {
         const decoded = jwt.verify(socket.handshake.auth.token, config.JWT_SECRET) as any;
@@ -57,8 +59,8 @@ export class ChatSocketService {
       socket.once('disconnect', () => clearInterval(sessionCheck));
       
       // Automatically join a personal room for private signaling (like incoming calls)
-      socket.join(`user:${userId}`);
-      if ((socket as any).role === 'ADMIN') socket.join('role:ADMIN');
+      void Promise.resolve(socket.join(`user:${userId}`)).catch(() => socket.disconnect(true));
+      if ((socket as any).role === 'ADMIN') void Promise.resolve(socket.join('role:ADMIN')).catch(() => socket.disconnect(true));
 
       socket.on('join_thread', async (data: { threadId: string }) => {
         try {
@@ -71,7 +73,7 @@ export class ChatSocketService {
             return;
           }
 
-          socket.join(`chat:${data.threadId}`);
+          await socket.join(`chat:${data.threadId}`);
         } catch (e) {
           console.error('Socket join_thread error:', e);
         }
@@ -79,7 +81,7 @@ export class ChatSocketService {
 
       socket.on('leave_thread', (data: { threadId: string }) => {
         if (data && data.threadId) {
-          socket.leave(`chat:${data.threadId}`);
+          void Promise.resolve(socket.leave(`chat:${data.threadId}`)).catch(() => socket.disconnect(true));
         }
       });
 

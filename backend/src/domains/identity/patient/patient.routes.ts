@@ -24,7 +24,7 @@ import {
   getCarePlansController,
   getCaregiverLinksController
 } from './patient.controller';
-import { protect } from '../../../common/middleware/authMiddleware';
+import { protect, restrictTo } from '../../../common/middleware/authMiddleware';
 import { validateRequest } from '../../../common/middleware/validateRequest';
 import {
   updateProfileSchema,
@@ -58,9 +58,9 @@ router.delete('/:id/emergency-contacts/:contactId', deleteEmergencyContactContro
 // Medical History & Information operations
 router.get('/:id/medical-history', getMedicalHistoryController);
 router.get('/:id/clinical-outcomes', getClinicalOutcomesController);
-router.post('/:id/conditions', validateRequest({ body: chronicConditionSchema }), addChronicConditionController);
-router.post('/:id/allergies', validateRequest({ body: allergySchema }), addAllergyController);
-router.post('/:id/medications', validateRequest({ body: medicationSchema }), addMedicationController);
+router.post('/:id/conditions', restrictTo('NURSE'), validateRequest({ body: chronicConditionSchema }), addChronicConditionController);
+router.post('/:id/allergies', restrictTo('NURSE'), validateRequest({ body: allergySchema }), addAllergyController);
+router.post('/:id/medications', restrictTo('NURSE'), validateRequest({ body: medicationSchema }), addMedicationController);
 
 // Healthcare Requests operations
 router.post('/requests', validateRequest({ body: createCareRequestSchema }), createCareRequestController);

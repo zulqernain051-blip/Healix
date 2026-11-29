@@ -3,10 +3,14 @@ export interface NurseProfile {
   userId: string;
   cnic: string;
   pncNumber: string;
+  licenseNumber?: string | null;
   bio: string | null;
   experience: number | null;
   photoUrl: string | null;
   available: boolean;
+  verificationStatus?: string;
+  rejectionReason?: string | null;
+  revocationReason?: string | null;
   user: {
     id: string;
     fullName: string;
@@ -60,6 +64,11 @@ export interface VerificationCheck {
 
 export interface VerificationStatus {
   accountStatus: string;
+  verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'REVOKED' | string;
+  pncNumber?: string;
+  licenseNumber?: string | null;
+  rejectionReason?: string | null;
+  revocationReason?: string | null;
   isFullyVerified: boolean;
   checks: Record<string, VerificationCheck>;
 }

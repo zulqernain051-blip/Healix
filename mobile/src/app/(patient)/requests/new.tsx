@@ -8,16 +8,15 @@ import {
   StyleSheet,
   View,
   ScrollView,
-  SafeAreaView,
-  StatusBar,
   TextInput,
   Platform,
-  Alert,
   TouchableOpacity,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, Button } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
 import { goBack, navigate } from '../../../utils/navigation';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../../theme';
 
 import { RequestTemplateSelector, RequestTemplate } from '../../../components/care/RequestTemplateSelector';
@@ -159,25 +158,13 @@ export default function NewCareRequestScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
-      <LinearGradient
-        colors={[COLORS.gradientStart, COLORS.gradientMid, COLORS.gradientEnd, COLORS.gradientEnd, COLORS.gradientEnd]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <SafeAreaView style={styles.safeArea}>
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => goBack()}>
-            <Text style={styles.backBtnText}>←</Text>
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>New Request</Text>
-          <TouchableOpacity style={styles.settingsBtn}>
-            <Text style={styles.settingsBtnText}>⚙</Text>
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+        <ClinicalHeader
+          showBack
+          eyebrow="NEW CARE REQUEST"
+          title="Book Home Care"
+          subtitle="Select a template, schedule &amp; home location"
+        />
 
         <ScrollView
           contentContainerStyle={styles.container}
@@ -229,7 +216,7 @@ export default function NewCareRequestScreen() {
             <ScheduleTypeSelector scheduleType={scheduleType} onChange={setScheduleType} />
 
             <DateTimePreferencePicker
-              isRecurring={false}
+              isRecurring={scheduleType === 'RECURRING'}
               selectedDate={selectedDate}
               onDateChange={setSelectedDate}
               selectedTime={selectedTime}
@@ -315,7 +302,7 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ? StatusBar.currentHeight + SPACING.md : 44 : SPACING.md,
+    paddingTop: SPACING.md,
   },
   backBtn: {
     width: 40,

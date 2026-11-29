@@ -15,23 +15,31 @@ import { Role, OtpChannel, UserStatus } from '@prisma/client';
 import { RegisterInvitedUseCase } from './usecases/register-invited.usecase';
 import { generateOtp, OtpAttempts } from './otp';
 import { RegisterInvitedPayload } from './auth.types';
-import { prisma } from '../../../common/config/database';
 import { OtpDelivery } from './otp-delivery';
 import { verifyGoogleIdToken } from './google-id-token';
 export class AuthService {
   static async registerInvited(dto: RegisterInvitedPayload) {
     const { user } = await RegisterInvitedUseCase.execute(dto);
-    const needsEmailVerification = user.role !== Role.DOCTOR && user.role !== Role.PARAMEDIC;
-    if (needsEmailVerification) {
+    const emailVerificationRequired = user.role !== Role.PARAMEDIC;
+    const verificationEmailSent = emailVerificationRequired && await this.sendInitialVerification(user);
+    return {
+      user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role, status: user.status },
+      emailVerificationRequired,
+      verificationEmailSent,
+    };
+  }
+
+  static async sendInitialVerification(user: { id: string; email: string }) {
+    try {
       OtpDelivery.assertConfigured();
       const code = generateOtp();
       await AuthRepository.createOtpCode(user.id, code, OtpChannel.EMAIL, new Date(Date.now() + 600000));
       await OtpDelivery.send(user.email, code, 'VERIFICATION');
+      return true;
+    } catch {
+      logger.warn('Could not send initial account verification. The user can request a new code.');
+      return false;
     }
-    return {
-      user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role, status: user.status },
-      emailVerificationRequired: needsEmailVerification
-    };
   }
   private static hashRefreshToken(token: string): string {
     return crypto.createHash('sha256').update(token).digest('hex');
@@ -110,26 +118,14 @@ export class AuthService {
       throw new AppError('Invalid or expired OTP code', 400);
     }
 
-    // Mark OTP code consumed to prevent replay attacks
-    await AuthRepository.consumeOtp(otp.id);
+    const activate = user.role === Role.PATIENT || user.role === Role.ADMIN || user.role === Role.DOCTOR;
+    await AuthRepository.verifyEmailWithOtp(user.id, otp.id, activate);
     OtpAttempts.reset(user.id, 'VERIFICATION');
-    await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
-
-    let updatedStatus = user.status;
-    if (user.role === Role.PATIENT || user.role === Role.ADMIN) {
-      // Patients and invitation-only administrators are activated automatically after verifying their OTP
-      updatedStatus = UserStatus.ACTIVE;
-      await AuthRepository.updateUserStatus(user.id, updatedStatus);
-      logger.info(`User ${user.email} (PATIENT) successfully verified OTP and activated.`);
-    } else {
-      // Nurses and Doctors remain PENDING_VERIFICATION for admin approval, even after verifying OTP
-      logger.info(`User ${user.email} (${user.role}) verified OTP, waiting for Admin review.`);
-    }
-
+    // Doctor clinical permissions are checked against separate professional credentials.
     return {
       userId: user.id,
       role: user.role,
-      status: updatedStatus
+      status: activate ? UserStatus.ACTIVE : user.status
     };
   }
 
@@ -176,6 +172,9 @@ export class AuthService {
     if (!isPasswordValid) {
       throw new AppError('Invalid credentials', 401);
     }
+    if (payload.portalRole && user.role !== payload.portalRole) {
+      throw new AppError('This account belongs to a different portal. Choose the matching role and sign in again.', 403);
+    }
 
     if (user.emailVerificationRequired && !user.emailVerifiedAt) throw new AppError('Please verify your OTP code to activate your account.', 403);
     // Enforce status checks
@@ -203,10 +202,11 @@ export class AuthService {
     return this.createLoginSession(user, payload.deviceInfo, payload.ipAddress);
   }
 
-  public static async loginWithGoogle(credential: string, deviceInfo?: string, ipAddress?: string): Promise<any> {
+  public static async loginWithGoogle(credential: string, deviceInfo?: string, ipAddress?: string, portalRole?: LoginPayload['portalRole']): Promise<any> {
     const { email } = await verifyGoogleIdToken(credential);
     const user = await AuthRepository.findUserByEmail(email);
     if (!user || user.deletedAt) throw new AppError('No Healix account uses this Google address.', 403);
+    if (portalRole && user.role !== portalRole) throw new AppError('This account belongs to a different portal. Choose the matching role and sign in again.', 403);
     if (user.emailVerificationRequired && !user.emailVerifiedAt) throw new AppError('Please verify your Healix email first.', 403);
     if (user.status !== UserStatus.ACTIVE && !(user.role === Role.NURSE && user.status === UserStatus.PENDING_VERIFICATION)) {
       throw new AppError('Your account is not active.', 403);

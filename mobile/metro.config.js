@@ -1,18 +1,21 @@
-﻿const { getDefaultConfig } = require('expo/metro-config');
-const path = require('path');
+const { getDefaultConfig } = require('expo/metro-config');
+const path = require('node:path');
 
-const projectRoot = __dirname;
-const workspaceRoot = path.resolve(projectRoot, '../');
+const config = getDefaultConfig(__dirname);
 
-const config = getDefaultConfig(projectRoot);
+if (process.platform === 'win32') {
+  // Keep Metro's file-map and transform pools small on Windows.
+  config.maxWorkers = 2;
+  const nonMobileFolders = ['.git', '.pnpm-store', 'archive', 'backend', 'designs', 'docs', 'documentation', 'qa-tests', 'web'];
+  const excluded = nonMobileFolders.map(folder => {
+    const directory = path.resolve(__dirname, '..', folder).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`^${directory}[/\\\\]`);
+  });
+  const defaults = config.resolver.blockList;
+  config.resolver.blockList = [...(Array.isArray(defaults) ? defaults : [defaults].filter(Boolean)), ...excluded];
+}
 
-config.watchFolders = [workspaceRoot];
-config.resolver.nodeModulesPaths = [
-  path.resolve(projectRoot, 'node_modules'),
-  path.resolve(workspaceRoot, 'node_modules'),
-];
-
-// Force Metro to ignore the "module" field to bypass the Windows/pnpm ESM resolution bug in socket.io-client
+// Preserve the CommonJS entry points used by the Windows socket.io-client build.
 config.resolver.mainFields = ['react-native', 'browser', 'main'];
 
 module.exports = config;

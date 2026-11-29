@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { StyleSheet, View, Modal, TouchableOpacity, TextInput } from 'react-native';
 import { Text } from 'react-native-paper';
 import { RADIUS, SPACING, TYPOGRAPHY } from '../../theme';
+import { DateField } from '../common/DateTimeField';
 
 interface AddConditionModalProps {
   visible: boolean;
@@ -52,13 +53,15 @@ export const AddConditionModal: React.FC<AddConditionModalProps> = ({
             onChangeText={setName}
           />
 
-          <TextInput
-            style={styles.input}
-            placeholder="Diagnosed Date (e.g. 2022-05-10)"
-            placeholderTextColor={COLORS.textBody}
-            value={diagnosedDate}
-            onChangeText={setDiagnosedDate}
-          />
+          <View style={{ marginBottom: SPACING.md }}>
+            <DateField
+              label="Diagnosed Date (Optional)"
+              placeholder="YYYY-MM-DD"
+              value={diagnosedDate}
+              maxDate={new Date().toISOString().split('T')[0]}
+              onChangeText={setDiagnosedDate}
+            />
+          </View>
 
           <TextInput
             style={styles.input}
@@ -94,9 +97,9 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
     justifyContent: 'center',
     padding: SPACING.lg,
   },
-  modalContent: {
+  modalContent: { width: '100%', maxWidth: 500, alignSelf: 'center',
     backgroundColor: COLORS.surfaceCard,
-    borderRadius: RADIUS.lg,
+    borderRadius: 0,
     padding: SPACING.xl,
     borderWidth: 1,
     borderColor: COLORS.inputBorder,
@@ -114,11 +117,11 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
   },
   input: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
+    borderRadius: 14,
     padding: SPACING.md,
     color: COLORS.textDark,
-    fontSize: 12,
-    borderWidth: 1,
+    fontSize: 13,
+    borderWidth: 1.5,
     borderColor: COLORS.inputBorder,
     marginBottom: SPACING.md,
   },

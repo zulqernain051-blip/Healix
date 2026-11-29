@@ -62,8 +62,10 @@ export class ChatController {
       };
 
       if (req.body.durationMs) {
-        fileMetadata.durationMs = parseInt(req.body.durationMs, 10);
+        const durationMs = Number(req.body.durationMs);
+        if (Number.isFinite(durationMs) && durationMs >= 0) fileMetadata.durationMs = Math.floor(durationMs);
       }
+      if (typeof req.body.caption === 'string') fileMetadata.caption = req.body.caption.trim().slice(0, 800);
 
       const msg = await ChatService.sendPeerMessage(threadId, senderId, contentType, fileUrl, req.body.replyToId, fileMetadata);
       res.status(201).json({ success: true, data: msg });
@@ -101,12 +103,29 @@ export class ChatController {
     try {
       const { threadId } = req.params;
       const userId = (req as any).user.id;
-      const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
-      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 30;
-      const msgs = await ChatService.getThreadMessages(threadId, userId, page, limit);
+      const page = Number(req.query.page ?? 1);
+      const limit = Number(req.query.limit ?? 30);
+      const before = req.query.before;
+      if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100 ||
+          (before !== undefined && (typeof before !== 'string' || !/^[\da-f-]{36}$/i.test(before)))) {
+        res.status(400).json({ success: false, message: 'Invalid message history range' });
+        return;
+      }
+      const msgs = await ChatService.getThreadMessages(threadId, userId, page, limit, before);
       res.status(200).json({ success: true, data: msgs });
     } catch (e: any) {
       res.status(e.statusCode || 500).json({ success: false, message: e.message || 'Failed to fetch thread messages' });
+    }
+  }
+
+  static async getThreadParticipantProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const { threadId } = req.params;
+      const userId = (req as any).user.id;
+      const profile = await ChatService.getThreadParticipantProfile(threadId, userId);
+      res.status(200).json({ success: true, data: profile });
+    } catch (e: any) {
+      res.status(e.statusCode || 500).json({ success: false, message: e.message || 'Failed to fetch participant profile' });
     }
   }
 

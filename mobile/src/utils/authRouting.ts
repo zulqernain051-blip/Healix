@@ -13,6 +13,7 @@ export function getAuthRedirect(role: string | undefined, segments: readonly str
   const [group, page] = segments;
   if (!role) return group === 'auth' ? null : '/auth/login';
   if (role === 'NURSE' && status === 'PENDING_VERIFICATION') {
+    if (group === 'account' || (group === 'auth' && ['change-password', 'security'].includes(page))) return null;
     return (group === '(nurse)' && ((segments[1] === 'profile' && segments[2] === 'verification') || (segments[1] === '(tabs)' && segments[2] === 'profile'))) ? null : '/(nurse)/profile/verification';
   }
   const dashboard = getDashboardRoute(role);

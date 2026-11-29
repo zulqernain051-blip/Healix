@@ -85,11 +85,14 @@ export default function NurseProfileScreen() {
     bg: string;
     fg: string;
   }> = [
+    { label: 'PNC Verification & Appeal', sub: 'Verify PNC ID, upload documents, or appeal revocation', path: '/(nurse)/profile/verification', icon: 'shield-checkmark-outline', bg: COLORS.blueLight, fg: COLORS.navy },
     { label: 'Availability & Time Off', sub: 'Weekly shifts & vacation schedule', path: '/(nurse)/profile/availability', icon: 'calendar-outline', bg: COLORS.blueLight, fg: COLORS.navy },
     { label: 'Recorded Earnings', sub: 'Completed visit fees & ledger', path: '/(nurse)/profile/earnings', icon: 'wallet-outline', bg: COLORS.emeraldLight, fg: COLORS.emerald },
     { label: 'Performance & Badges', sub: 'Attendance, completion & clinical honors', path: '/(nurse)/profile/performance', icon: 'ribbon-outline', bg: COLORS.purpleLight, fg: COLORS.purple },
     { label: 'Patient Reviews', sub: 'Feedback & clinical ratings', path: '/(nurse)/profile/reviews', icon: 'star-outline', bg: COLORS.amberLight, fg: COLORS.amber },
-    { label: 'Analytics & Reports', sub: 'Export CSV clinical summaries', path: '/analytics', icon: 'analytics-outline', bg: COLORS.blueLight, fg: COLORS.iconBlue },
+    { label: 'Analytics & Reports', sub: 'View visit and payment reports by date', path: '/analytics', icon: 'analytics-outline', bg: COLORS.blueLight, fg: COLORS.primaryText },
+    { label: 'Account Details', sub: 'Email, phone and account security', path: '/account', icon: 'person-circle-outline', bg: COLORS.blueLight, fg: COLORS.primaryText },
+    { label: 'Care Contacts', sub: 'Contact your patients and consulting doctors', path: '/care-contacts', icon: 'people-outline', bg: COLORS.blueLight, fg: COLORS.primaryText },
     { label: 'Change Password', sub: 'Update login credentials', path: '/auth/change-password', icon: 'lock-closed-outline', bg: COLORS.surfaceMuted, fg: COLORS.textDark },
     { label: 'Two-Step Verification', sub: 'Email OTP sign-in protection', path: '/auth/security', icon: 'shield-checkmark-outline', bg: COLORS.emeraldLight, fg: COLORS.emerald },
   ];
@@ -124,12 +127,18 @@ export default function NurseProfileScreen() {
               <View style={styles.badgeRow}>
                 <View style={styles.heroPill}>
                   <Ionicons
-                    name={verification.data?.isFullyVerified ? 'checkmark-circle' : 'time-outline'}
+                    name={(verification.data?.verificationStatus || p?.verificationStatus) === 'VERIFIED' ? 'checkmark-circle' : (verification.data?.verificationStatus === 'REVOKED' || verification.data?.verificationStatus === 'REJECTED') ? 'alert-circle' : 'time-outline'}
                     size={14}
-                    color={verification.data?.isFullyVerified ? COLORS.emerald : COLORS.amber}
+                    color={(verification.data?.verificationStatus || p?.verificationStatus) === 'VERIFIED' ? COLORS.emerald : (verification.data?.verificationStatus === 'REVOKED' || verification.data?.verificationStatus === 'REJECTED') ? COLORS.red : COLORS.amber}
                   />
                   <Text style={styles.heroPillText}>
-                    {verification.data?.isFullyVerified ? 'Verified Clinician' : 'Verification Pending'}
+                    {(verification.data?.verificationStatus || p?.verificationStatus) === 'VERIFIED'
+                      ? 'Verified Clinician'
+                      : (verification.data?.verificationStatus || p?.verificationStatus) === 'REVOKED'
+                        ? 'Credentials Revoked'
+                        : (verification.data?.verificationStatus || p?.verificationStatus) === 'REJECTED'
+                          ? 'Verification Rejected'
+                          : 'Verification Pending'}
                   </Text>
                 </View>
                 {p?.pncNumber && (
@@ -147,6 +156,44 @@ export default function NurseProfileScreen() {
           </View>
 
           <View style={styles.body}>
+            {(verification.data?.verificationStatus && verification.data.verificationStatus !== 'VERIFIED') && (
+              <View style={{
+                backgroundColor: (verification.data.verificationStatus === 'REVOKED' || verification.data.verificationStatus === 'REJECTED') ? COLORS.redLight : COLORS.amberLight,
+                borderWidth: 1,
+                borderColor: (verification.data.verificationStatus === 'REVOKED' || verification.data.verificationStatus === 'REJECTED') ? COLORS.red : COLORS.amber,
+                borderRadius: RADIUS.lg,
+                padding: SPACING.md,
+                gap: 6,
+              }}>
+                <Text style={{
+                  color: (verification.data.verificationStatus === 'REVOKED' || verification.data.verificationStatus === 'REJECTED') ? COLORS.red : COLORS.amber,
+                  fontWeight: '800',
+                  fontSize: 13.5,
+                }}>
+                  {verification.data.verificationStatus === 'REVOKED'
+                    ? 'PNC Credentials Revoked'
+                    : verification.data.verificationStatus === 'REJECTED'
+                      ? 'PNC Application Rejected'
+                      : 'PNC Verification Pending Review'}
+                </Text>
+                {!!(verification.data.revocationReason || verification.data.rejectionReason) && (
+                  <Text style={{ color: COLORS.textDark, fontSize: 12.5 }}>
+                    Reason: {verification.data.revocationReason || verification.data.rejectionReason}
+                  </Text>
+                )}
+                <Button
+                  mode="contained"
+                  buttonColor={COLORS.navy}
+                  textColor={COLORS.onAccent}
+                  compact
+                  onPress={() => navigate('/(nurse)/profile/verification')}
+                  style={{ alignSelf: 'flex-start', marginTop: 4 }}
+                >
+                  Open Re-Verification &amp; Documents
+                </Button>
+              </View>
+            )}
+
             {q.isLoading && <ActivityIndicator color={COLORS.primaryText} style={{ marginVertical: SPACING.md }} />}
             {!!loadError && (
               <View style={styles.errorBanner}>

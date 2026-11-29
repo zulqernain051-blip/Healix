@@ -4,6 +4,18 @@ import { ChatRepository } from './chat.repository';
 import { NotificationService } from '../notification/notification.service';
 
 export class ChatService {
+  static async getParticipantAttachment(threadId: string, messageId: string, userId: string) {
+    const message = await ChatRepository.findParticipantAttachment(threadId, messageId, userId);
+    const match = message?.contentUrlOrText.match(/^\/uploads\/chat\/([a-f0-9-]{36}(?:\.[a-z0-9]{1,12})?)$/i);
+    const details = message?.fileMetadata;
+    if (!match || !details || typeof details !== 'object' || Array.isArray(details)) {
+      throw new AppError('Attachment unavailable', 404);
+    }
+    const mimeType = typeof details.mimeType === 'string' ? details.mimeType : '';
+    const inline = /^(image\/(jpeg|png|webp)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+)$/.test(mimeType);
+    return { filename: match[1], contentType: inline ? mimeType : 'application/octet-stream' };
+  }
+
   static async sendAiMessage(patientId: string, messageText: string) {
     const textLower = messageText.toLowerCase();
     
@@ -201,10 +213,10 @@ export class ChatService {
       if (!nurseId || !doctorId) throw new AppError('Invalid nurse/doctor record', HTTP_STATUS.BAD_REQUEST);
 
       const activeCase = await ChatRepository.findActiveNurseDoctorCase(nurseId, doctorId);
-      if (!activeCase) {
+      if (!activeCase && !await ChatRepository.findActiveNurseDoctorVisit(nurseId, doctorId)) {
         throw new AppError('No active case assignment connecting this nurse and doctor', HTTP_STATUS.FORBIDDEN);
       }
-      caseAssignmentId = activeCase.id;
+      caseAssignmentId = activeCase?.id;
     } else if (roles.has('PATIENT') && roles.has('PARAMEDIC')) {
       type = 'PATIENT_PARAMEDIC';
       const patientId = user1.role === 'PATIENT' ? user1.patient?.id : user2.patient?.id;
@@ -245,13 +257,30 @@ export class ChatService {
     return ChatRepository.createChatThread(type, userId, participantId, caseAssignmentId);
   }
 
-  static async getThreadMessages(threadId: string, userId: string, page: number = 1, limit: number = 30) {
+  static async getThreadMessages(threadId: string, userId: string, page: number = 1, limit: number = 30, before?: string) {
     const thread = await ChatRepository.findChatThread(threadId);
     if (!thread) throw new AppError('Thread not found', HTTP_STATUS.NOT_FOUND);
     
     this.assertThreadParticipant(thread, userId);
     
-    return ChatRepository.findChatMessages(threadId, page, limit);
+    return ChatRepository.findChatMessages(threadId, page, limit, before);
+  }
+
+  static async getThreadParticipantProfile(threadId: string, requesterId: string) {
+    const thread = await ChatRepository.findChatThread(threadId);
+    if (!thread) throw new AppError('Thread not found', HTTP_STATUS.NOT_FOUND);
+
+    this.assertThreadParticipant(thread, requesterId);
+
+    const otherUserId = thread.participantAId === requesterId ? thread.participantBId : thread.participantAId;
+    const participant = await ChatRepository.findThreadParticipantDetails(otherUserId);
+    if (!participant) throw new AppError('Participant profile not found', HTTP_STATUS.NOT_FOUND);
+
+    return {
+      threadId: thread.id,
+      threadType: thread.type,
+      participant,
+    };
   }
 
   static async markMessagesAsRead(threadId: string, userId: string) {

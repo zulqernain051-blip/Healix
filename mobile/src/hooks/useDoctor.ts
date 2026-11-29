@@ -2,18 +2,27 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { doctorApi } from '../api/doctor.api';
 
 // Queries
-export function useDoctorQueue() {
+export function useDoctorVerification() {
+  return useQuery({
+    queryKey: ['doctor', 'verification'],
+    queryFn: () => doctorApi.getVerificationStatus(),
+  });
+}
+
+export function useDoctorQueue(enabled = true) {
   return useQuery({
     queryKey: ['doctor', 'queue'],
     queryFn: () => doctorApi.getQueue(),
+    enabled,
     refetchInterval: 10000,
   });
 }
 
-export function useDoctorHighRiskQueue() {
+export function useDoctorHighRiskQueue(enabled = true) {
   return useQuery({
     queryKey: ['doctor', 'queue', 'high-risk'],
     queryFn: () => doctorApi.getHighRiskQueue(),
+    enabled,
     refetchInterval: 10000,
   });
 }
@@ -128,6 +137,23 @@ export function useResolveCase() {
   });
 }
 
+
+export function useResubmitDoctorVerification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { pmdcNumber?: string; bio?: string; note?: string }) =>
+      doctorApi.resubmitVerification(data),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['doctor', 'verification'] }),
+        queryClient.invalidateQueries({ queryKey: ['doctor', 'profile'] }),
+        queryClient.invalidateQueries({ queryKey: ['doctor', 'queue'] }),
+      ]);
+      const { useAuthStore } = require('../store/auth');
+      await useAuthStore.getState().loadUser();
+    },
+  });
+}
 
 export function useScheduleFollowUp() {
   const queryClient = useQueryClient();

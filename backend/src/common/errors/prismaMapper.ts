@@ -9,6 +9,9 @@ import { HTTP_STATUS } from '../constants';
 export const mapPrismaError = (error: any): any => {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     switch (error.code) {
+      case 'P2021':
+      case 'P2022':
+        return new AppError('Healix is updating its database. Try again after the server is ready.', HTTP_STATUS.SERVICE_UNAVAILABLE);
       case 'P2002': {
         const fields = error.meta?.target;
         const fieldName = Array.isArray(fields) ? fields.join(', ') : typeof fields === 'string' ? fields : 'field';

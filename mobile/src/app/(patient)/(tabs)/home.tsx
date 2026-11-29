@@ -1,7 +1,8 @@
 import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, ScrollView, SafeAreaView, StatusBar, RefreshControl, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, ScrollView, StatusBar, RefreshControl, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { navigate } from '../../../utils/navigation';
 import { useAuthStore } from '../../../store/auth';
 import { useDashboardSummary } from '../../../hooks/useDashboard';
@@ -61,7 +62,7 @@ export default function PatientHomeScreen() {
   }, [prescriptionsData]);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <StatusBar barStyle="light-content" />
       <ScrollView
         contentContainerStyle={styles.container}
@@ -75,20 +76,6 @@ export default function PatientHomeScreen() {
           />
         }
       >
-        {loadingDash && <Text style={{ color: COLORS.headerText }}>Loading your care summary...</Text>}
-        {dashboardError && <><Text style={{ color: COLORS.red }}>{dashboardError.message}</Text><Button onPress={() => void refetchDashboard()}>Retry dashboard</Button></>}
-        <PendingContractsBanner role="patient" profileId={patientId} />
-        <VisitReviewBanner />
-        {/* Emergency Alert Strip */}
-        <TouchableOpacity
-          style={styles.emergencyBanner}
-          activeOpacity={0.85}
-          onPress={() => navigate('/(patient)/emergency')}
-        >
-          <View style={styles.emergencyDot} />
-          <Text style={styles.emergencyBannerText}>Track Emergency Transport & Admission</Text>
-          <Text style={styles.emergencyBannerChevron}>›</Text>
-        </TouchableOpacity>
         <DashboardHeader
           userName={userName}
           greeting={greeting}
@@ -96,7 +83,7 @@ export default function PatientHomeScreen() {
           onNotificationPress={() => navigate('/(patient)/notifications')}
         />
 
-        {/* Upcoming Visit Card — overlaps the header */}
+        {/* Upcoming Visit Card — overlaps the Top Blue header */}
         <View style={styles.visitCardSection}>
           <UpcomingVisitCard
             staffName={upcomingVisit?.nurse?.user?.fullName || upcomingVisit?.doctor?.user?.fullName || 'Assigned Staff'}
@@ -109,6 +96,20 @@ export default function PatientHomeScreen() {
 
         {/* Light clinical surface content area */}
         <View style={styles.whiteSection}>
+          {loadingDash && <Text style={{ color: COLORS.textMuted, marginBottom: SPACING.sm }}>Loading your care summary...</Text>}
+          {dashboardError && <><Text style={{ color: COLORS.red }}>{dashboardError.message}</Text><Button onPress={() => void refetchDashboard()}>Retry dashboard</Button></>}
+          <PendingContractsBanner role="patient" profileId={patientId} />
+          <VisitReviewBanner />
+          {/* Emergency Alert Strip */}
+          <TouchableOpacity
+            style={styles.emergencyBanner}
+            activeOpacity={0.85}
+            onPress={() => navigate('/(patient)/emergency')}
+          >
+            <View style={styles.emergencyDot} />
+            <Text style={styles.emergencyBannerText}>Track Emergency Transport &amp; Admission</Text>
+            <Text style={styles.emergencyBannerChevron}>›</Text>
+          </TouchableOpacity>
           {/* Clinical Status & Metrics Strip */}
           <View style={styles.metricsRow}>
             <TouchableOpacity
@@ -208,7 +209,7 @@ export default function PatientHomeScreen() {
 const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.navyDark,
+    backgroundColor: COLORS.surface,
   },
   container: {
     paddingBottom: 30,
@@ -217,9 +218,7 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.navy,
-    marginHorizontal: SPACING.lg,
-    marginTop: SPACING.sm,
-    marginBottom: SPACING.xs,
+    marginBottom: SPACING.md,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm + 2,
     borderRadius: RADIUS.md,

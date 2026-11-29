@@ -17,6 +17,8 @@ router.get('/stats', ctrl.getDashboardStats);
 router.post('/users/doctor', ctrl.createDoctor);
 router.post('/users/paramedic', ctrl.createParamedic);
 router.post('/users/invite', ctrl.inviteUser);
+router.get('/invitations', ctrl.listInvitations);
+router.post('/invitations/:id/replace', ctrl.replaceInvitation);
 router.get('/users', ctrl.getUsers);
 router.get('/users/:id', ctrl.getUserById);
 router.put('/users/:id/status', ctrl.updateUserStatus);
@@ -35,6 +37,13 @@ router.get('/doctors/pending', ctrl.getPendingDoctors);
 router.put('/doctors/:id/approve', ctrl.approveDoctor);
 router.put('/doctors/:id/reject', ctrl.rejectDoctor);
 router.put('/doctors/:id/revoke', ctrl.revokeDoctor);
+
+// ─── Paramedic Credentials ──────────────────────────────────────────────────
+router.get('/paramedics', ctrl.getAllParamedics);
+router.get('/paramedics/pending', ctrl.getPendingParamedics);
+router.put('/paramedics/:id/approve', ctrl.approveParamedic);
+router.put('/paramedics/:id/reject', ctrl.rejectParamedic);
+router.put('/paramedics/:id/revoke', ctrl.revokeParamedic);
 
 // â”€â”€â”€ Marketplace â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 router.get('/marketplace/offers', ctrl.getOffers);

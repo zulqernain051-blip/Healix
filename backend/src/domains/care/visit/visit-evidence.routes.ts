@@ -50,8 +50,8 @@ router.put('/visits/:id/completion-review', asyncHandler(async(req,res) => {
  const initial=await ownVisit(req), actor=(req as any).user;
  if (actor.role!=='PATIENT' || actor.patient?.id !== initial.request.patientId) throw new AppError('Only the patient can review completion',403);
  const result=await prisma.$transaction(async tx => {
-  await tx.$queryRaw`SELECT id FROM care_requests WHERE id = ${initial.requestId} FOR UPDATE`;
   await tx.$queryRaw`SELECT id FROM visits WHERE id = ${initial.id} FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM care_requests WHERE id = ${initial.requestId} FOR UPDATE`;
   const visit=await tx.visit.findUniqueOrThrow({where:{id:initial.id},include:{attendanceRecord:true}});
   if (visit.status!=='COMPLETED' || !visit.nurseConfirmed) throw new AppError('The nurse must complete this visit first',409);
   if (visit.completionApprovedAt) { if(input.decision==='APPROVE') return visit; throw new AppError('Completion was already approved',409); }

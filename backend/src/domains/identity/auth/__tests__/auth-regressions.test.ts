@@ -7,9 +7,10 @@ import { RegisterInvitedUseCase } from '../usecases/register-invited.usecase';
 import { registerSchema, registerInvitedSchema } from '../auth.validation';
 import { hashOtp, OtpAttempts } from '../otp';
 import { verifyGoogleIdToken } from '../google-id-token';
+import { OtpDelivery } from '../otp-delivery';
 
 jest.mock('../../../../common/config', () => ({ config: { JWT_SECRET: 'test-secret-long-enough', JWT_EXPIRES_IN: '15m' } }));
-jest.mock('../../../../common/utils/logger', () => ({ logger: { info: jest.fn() } }));
+jest.mock('../../../../common/utils/logger', () => ({ logger: { info: jest.fn(), warn: jest.fn() } }));
 jest.mock('../otp-delivery', () => ({ OtpDelivery: { assertConfigured: jest.fn(), send: jest.fn().mockResolvedValue(undefined) } }));
 jest.mock('../google-id-token', () => ({ verifyGoogleIdToken: jest.fn() }));
 jest.mock('bcrypt', () => ({ hash: jest.fn().mockResolvedValue('password-hash'), compare: jest.fn().mockResolvedValue(true) }));
@@ -30,6 +31,7 @@ beforeEach(() => {
   db.user.findFirst.mockResolvedValue(user);
   db.user.findUnique.mockResolvedValue(user);
   db.user.create.mockResolvedValue(user);
+  db.user.updateMany.mockResolvedValue({ count: 1 });
   db.otpCode.count.mockResolvedValue(0);
   db.otpCode.updateMany.mockResolvedValue({ count: 1 });
   db.session.updateMany.mockResolvedValue({ count: 1 });
@@ -129,7 +131,7 @@ test('invited paramedic account is active without email verification or further 
 
 test('invitation replay cannot create a second user', async () => {
   db.invitation.updateMany.mockResolvedValueOnce({ count: 0 });
-  await expect(InvitationRepository.register('invite-1', 'PARAMEDIC', invited, 'hash')).rejects.toMatchObject({ statusCode: 400 });
+  await expect(InvitationRepository.register('invite-1', 'PARAMEDIC', invited, 'hash', 'token-hash')).rejects.toMatchObject({ statusCode: 400 });
   expect(db.user.create).not.toHaveBeenCalled();
 });
 
@@ -154,6 +156,33 @@ test('administrator registration requires a matching administrator invitation an
 });
 test('public registration cannot select the administrator role', () => {
  expect(registerSchema.safeParse({...registration,role:'ADMIN'}).success).toBe(false);
+});
+
+test('invited doctors must verify email and begin with separate pending credentials', async () => {
+  const doctor = { ...user, role: 'DOCTOR', status: 'PENDING_VERIFICATION', emailVerificationRequired: true };
+  db.invitation.findUnique.mockResolvedValueOnce({ id: 'invite-doctor', email: user.email, role: 'DOCTOR', usedAt: null, expiresAt: new Date(Date.now() + 60000) });
+  db.user.create.mockResolvedValueOnce(doctor);
+  const result = await AuthService.registerInvited(invited);
+  expect(result).toMatchObject({ emailVerificationRequired: true, verificationEmailSent: true });
+  expect(db.user.create).toHaveBeenCalledWith({ data: expect.objectContaining({ role: 'DOCTOR', status: 'PENDING_VERIFICATION', emailVerificationRequired: true }) });
+  expect(db.doctor.create).toHaveBeenCalledWith({ data: expect.objectContaining({ verificationStatus: 'PENDING' }) });
+  db.user.findFirst.mockResolvedValueOnce(doctor);
+  await expect(AuthService.login({ emailOrPhone: user.email, password: 'password' })).rejects.toMatchObject({ statusCode: 403 });
+  expect(db.session.create).not.toHaveBeenCalled();
+
+  db.user.findFirst.mockResolvedValueOnce(doctor);
+  db.otpCode.findFirst.mockResolvedValueOnce({ id: 'otp' });
+  await expect(AuthService.verifyOtp(user.email, '123456')).resolves.toMatchObject({ role: 'DOCTOR', status: 'ACTIVE' });
+  expect(db.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'ACTIVE', emailVerifiedAt: expect.any(Date) } }));
+  expect(db.doctor.update).not.toHaveBeenCalled();
+});
+
+test('failed initial email delivery leaves invited registration ready for resend', async () => {
+  db.invitation.findUnique.mockResolvedValueOnce({ id: 'invite-admin', email: user.email, role: 'ADMIN', usedAt: null, expiresAt: new Date(Date.now() + 60000) });
+  db.user.create.mockResolvedValueOnce({ ...user, role: 'ADMIN', status: 'PENDING_VERIFICATION' });
+  (OtpDelivery.send as jest.Mock).mockRejectedValueOnce(new Error('SMTP unavailable'));
+  await expect(AuthService.registerInvited({ ...invited, professionalId: undefined }))
+    .resolves.toMatchObject({ emailVerificationRequired: true, verificationEmailSent: false });
 });
 test('Google sign-in uses an existing active Healix account and issues a normal session', async () => {
  (verifyGoogleIdToken as jest.Mock).mockResolvedValueOnce({ email: user.email });

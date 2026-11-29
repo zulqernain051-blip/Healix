@@ -17,7 +17,7 @@ export class ResourceAssignmentService {
       const claimed = await tx.ambulance.updateMany({ where: { id: ambulanceId, status: 'AVAILABLE', dispatches: { none: { status: { in: ACTIVE_DISPATCH_STATUSES } } } }, data: { status: 'DISPATCHED' } });
       if (!claimed.count) throw new AppError('Ambulance is inactive or already assigned', 409);
       if (dispatch.ambulanceId) await tx.ambulance.update({ where: { id: dispatch.ambulanceId }, data: { status: 'AVAILABLE' } });
-      return tx.ambulanceDispatch.update({ where: { id: dispatchId }, data: { ambulanceId } });
+      return tx.ambulanceDispatch.update({ where: { id: dispatchId }, data: { ambulanceId, ...(dispatch.status === 'PENDING' && dispatch.paramedicId ? { status: 'DISPATCHED' } : {}) } });
     });
   }
   static async assignParamedic(dispatchId: string, paramedicId: string) {
@@ -32,8 +32,9 @@ export class ResourceAssignmentService {
       const busy = await tx.ambulanceDispatch.findFirst({ where: { paramedicId, id: { not: dispatchId }, status: { in: ACTIVE_DISPATCH_STATUSES } } });
       if (busy) throw new AppError('Paramedic is already assigned to an active trip', 409);
       const updated = await tx.ambulanceDispatch.update({ where: { id: dispatchId }, data: { paramedicId, latitude: null, longitude: null, locationUpdatedAt: null, ...(dispatch.status === 'PENDING' && dispatch.ambulanceId ? { status: 'DISPATCHED' } : {}) } });
+      const emergency = dispatch.emergencyEventId ? await tx.emergencyEvent.findUnique({ where: { id: dispatch.emergencyEventId }, select: { visitId: true } }) : null;
       await OutboxRepository.createEvent(tx, { eventType: EVENTS.AMBULANCE_DISPATCHED, aggregateType: 'AMBULANCE_DISPATCH', aggregateId: dispatchId,
-        payload: { dispatchId, patientId: dispatch.patientId, visitId: null, paramedicUserId: paramedic.userId } });
+        payload: { dispatchId, patientId: dispatch.patientId, visitId: emergency?.visitId ?? null, paramedicUserId: paramedic.userId } });
       return updated;
     });
   }

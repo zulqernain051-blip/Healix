@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { View, StyleSheet, TextInput, Alert, TouchableOpacity, Platform } from 'react-native';
 import { Button, Text, Card, Checkbox } from 'react-native-paper';
 import { useScheduleFollowUp } from '../../hooks/useDoctor';
+import { DateField } from '../common/DateTimeField';
+import { localDateTime } from '../../utils/dates';
 
 
 export function FollowUpForm({ caseId, hasCurrentNurse, onComplete, onCancel }: { caseId: string, hasCurrentNurse: boolean, onComplete: () => void, onCancel: () => void }) {
@@ -13,8 +15,31 @@ export function FollowUpForm({ caseId, hasCurrentNurse, onComplete, onCancel }: 
 
   const { mutateAsync: scheduleFollowUp, isPending } = useScheduleFollowUp();
   const [daysFromNow, setDaysFromNow] = useState('7');
+  const [targetDateStr, setTargetDateStr] = useState(() => {
+    const d = new Date(Date.now() + 7 * 86400000);
+    return d.toISOString().split('T')[0];
+  });
   const [instructions, setInstructions] = useState('');
   const [preferCurrentNurse, setPreferCurrentNurse] = useState(false);
+
+  const handleDaysChange = (val: string) => {
+    setDaysFromNow(val);
+    const n = Number(val);
+    if (Number.isInteger(n) && n > 0 && n <= 365) {
+      setTargetDateStr(new Date(Date.now() + n * 86400000).toISOString().split('T')[0]);
+    }
+  };
+
+  const handleDatePick = (ymd: string) => {
+    setTargetDateStr(ymd);
+    const parsed = localDateTime(ymd);
+    if (parsed) {
+      const todayMidnight = new Date();
+      todayMidnight.setHours(0, 0, 0, 0);
+      const diff = Math.round((parsed.getTime() - todayMidnight.getTime()) / 86400000);
+      if (diff >= 1 && diff <= 365) setDaysFromNow(String(diff));
+    }
+  };
 
   const handleSubmit = async () => {
     const days = Number(daysFromNow);
@@ -47,6 +72,16 @@ export function FollowUpForm({ caseId, hasCurrentNurse, onComplete, onCancel }: 
       <Card.Content>
         <Text style={styles.title}>Schedule Follow-up Visit</Text>
         
+        <Text style={styles.label}>Follow-up Date (Pick from Calendar or enter days)</Text>
+        <View style={{ marginBottom: 12 }}>
+          <DateField
+            label="Target Follow-up Date (YYYY-MM-DD)"
+            value={targetDateStr}
+            minDate={new Date(Date.now() + 86400000).toISOString().split('T')[0]}
+            onChangeText={handleDatePick}
+          />
+        </View>
+
         <Text style={styles.label}>When should the nurse visit? (Days from today)</Text>
         <TextInput 
           style={styles.input} 
@@ -54,7 +89,7 @@ export function FollowUpForm({ caseId, hasCurrentNurse, onComplete, onCancel }: 
           placeholderTextColor={COLORS.textMuted} 
           keyboardType="numeric"
           value={daysFromNow} 
-          onChangeText={setDaysFromNow} 
+          onChangeText={handleDaysChange} 
         />
         
         <Text style={styles.label}>Clinical Instructions for Nurse (Optional)</Text>
@@ -95,7 +130,7 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
   card: { backgroundColor: COLORS.surfaceCard, borderColor: COLORS.inputBorder, borderWidth: 1, marginBottom: 16 },
   title: { color: COLORS.textDark, fontSize: 18, fontWeight: 'bold', marginBottom: 16 },
   label: { color: COLORS.textBody, marginBottom: 6, fontSize: 14 },
-  input: { backgroundColor: COLORS.surface, color: COLORS.textDark, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: COLORS.inputBorder, marginBottom: 16 },
+  input: { backgroundColor: COLORS.surface, color: COLORS.textDark, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.inputBorder, marginBottom: 16 },
   checkboxRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   checkboxLabel: { color: COLORS.textDark, fontSize: 14, marginLeft: 8 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }

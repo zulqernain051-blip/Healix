@@ -2,10 +2,13 @@ import { useAppTheme, useThemeValue } from '../../theme/ThemeProvider';
 import type { ThemeColors } from '../../theme';
 import { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, SafeAreaView, StatusBar, FlatList, Platform } from 'react-native';
-import { Card, Button, Chip, Divider, Portal, Dialog, TextInput as PaperTextInput } from 'react-native-paper';
+import { Card, Button, Chip, Divider, Portal, TextInput as PaperTextInput } from 'react-native-paper';
+import { ClinicalDialog as Dialog } from '../../components/common/ClinicalDialog';
 import { useCreateDoctor, useInviteUser, useAdminDoctors, useAdminPendingDoctors, useApproveDoctor, useRejectDoctor, useRevokeDoctor } from '../../hooks/useAdmin';
 import { navigate } from '../../utils/navigation';
 import { SPACING, RADIUS } from '../../theme';
+import { downloadPrivateFile } from '../../utils/fileTransfer';
+import { Linking } from 'react-native';
 
 export default function AdminDoctors() {
   const { dark: isDarkTheme } = useAppTheme();
@@ -24,7 +27,8 @@ export default function AdminDoctors() {
   const inviteUser = useInviteUser();
 
   const isLoading = isLoadingPending || isLoadingDoctors;
-  const [tab, setTab] = useState<'PENDING' | 'ALL'>('PENDING');
+  const [tab, setTab] = useState<'PENDING' | 'REVOKED' | 'ALL'>('PENDING');
+  const revokedDoctors = doctors.filter((d: any) => d.verificationStatus === 'REVOKED' || d.verificationStatus === 'REJECTED');
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [addMode, setAddMode] = useState<'DIRECT' | 'INVITE'>('INVITE');
@@ -48,10 +52,12 @@ export default function AdminDoctors() {
       if (addMode === 'INVITE') {
         const res: any = await inviteUser.mutateAsync({ email: email.trim() || undefined, phone: phone.trim() || undefined, role: 'DOCTOR' });
         const tok = res?.token || res?.data?.token;
-        notify('Invitation Sent', tok ? `Share token privately: ${tok}` : 'Invitation created successfully.');
+        notify('Invitation Created', tok ? `Share token privately: ${tok}` : 'Invitation created successfully.');
       } else {
-        await createDoctor.mutateAsync({ email: email.trim(), phone: phone.trim(), fullName: fullName.trim(), password, cnic: cnic.trim(), pmdcNumber: pmdc.trim() });
-        notify('Doctor Created', 'Doctor account created and active.');
+        const result = await createDoctor.mutateAsync({ email: email.trim(), phone: phone.trim(), fullName: fullName.trim(), password, cnic: cnic.trim(), pmdcNumber: pmdc.trim() });
+        notify('Doctor Created', result.verificationEmailSent
+          ? 'The doctor must verify their email before signing in.'
+          : 'The doctor can request a verification code to activate their account.');
       }
       setShowAddModal(false);
       setEmail(''); setPhone(''); setFullName(''); setPmdc(''); setCnic(''); setPassword('');
@@ -89,9 +95,25 @@ export default function AdminDoctors() {
     }
   };
 
-  const activeList = tab === 'PENDING' ? pendingDoctors : doctors;
+  const openDoc = async (fileUrl: string, doctorId: string) => {
+    try {
+      const parsed = new URL(fileUrl);
+      if (parsed.pathname.includes(`/doctors/${doctorId}/documents/`)) {
+        await downloadPrivateFile(parsed.pathname.replace('/api/v1', ''), parsed.pathname.split('/').pop() || 'document.pdf');
+      } else if (['https:', 'http:'].includes(parsed.protocol)) {
+        await Linking.openURL(fileUrl);
+      }
+    } catch (e: any) {
+      notify('Document Error', e.message || 'Unable to open document');
+    }
+  };
 
-  const renderItem = ({ item: doc }: any) => (
+  const activeList = tab === 'PENDING' ? pendingDoctors : tab === 'REVOKED' ? revokedDoctors : doctors;
+
+  const renderItem = ({ item: doc }: any) => {
+    const noteReason = doc.revocationReason || doc.rejectionReason;
+    const docs: any[] = doc.user?.documents || [];
+    return (
     <Card style={styles.card}>
       <Card.Content>
         <View style={styles.cardHeader}>
@@ -118,6 +140,30 @@ export default function AdminDoctors() {
           <Text style={styles.detailValue}>{doc.cnic || 'Recorded'}</Text>
         </View>
 
+        {!!noteReason && (
+          <View style={{ backgroundColor: doc.verificationStatus === 'PENDING' ? COLORS.amberLight : COLORS.redLight, padding: 8, borderRadius: RADIUS.sm, marginTop: 6 }}>
+            <Text style={{ color: COLORS.textDark, fontSize: 12 }}>
+              <Text style={{ fontWeight: '800' }}>Note / Reason: </Text>
+              {noteReason}
+            </Text>
+          </View>
+        )}
+
+        {docs.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            {docs.map((item: any) => (
+              <Button
+                key={item.id}
+                mode="outlined"
+                compact
+                onPress={() => void openDoc(item.fileUrl, doc.id)}
+              >
+                {item.documentType}
+              </Button>
+            ))}
+          </View>
+        )}
+
         {doc.verificationStatus === 'PENDING' && (
           <View style={styles.actionsRow}>
             <Button
@@ -142,6 +188,21 @@ export default function AdminDoctors() {
           </View>
         )}
 
+        {(doc.verificationStatus === 'REVOKED' || doc.verificationStatus === 'REJECTED') && (
+          <View style={styles.actionsRow}>
+            <Button
+              mode="contained"
+              buttonColor={COLORS.emeraldFill}
+              textColor={COLORS.onAccent}
+              onPress={() => void handleApprove(doc.id)}
+              style={{ flex: 1, borderRadius: RADIUS.md }}
+              labelStyle={{ fontWeight: '700' }}
+            >
+              Re-Verify &amp; Restore PMDC
+            </Button>
+          </View>
+        )}
+
         {doc.verificationStatus === 'VERIFIED' && (
           <View style={styles.actionsRow}>
             <Button
@@ -158,6 +219,7 @@ export default function AdminDoctors() {
       </Card.Content>
     </Card>
   );
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -184,11 +246,21 @@ export default function AdminDoctors() {
 
           <TouchableOpacity
             activeOpacity={0.8}
+            style={[styles.tabBtn, tab === 'REVOKED' && styles.tabBtnActive]}
+            onPress={() => setTab('REVOKED')}
+          >
+            <Text style={[styles.tabBtnText, tab === 'REVOKED' && styles.tabBtnTextActive]}>
+              Revoked ({revokedDoctors.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
             style={[styles.tabBtn, tab === 'ALL' && styles.tabBtnActive]}
             onPress={() => setTab('ALL')}
           >
             <Text style={[styles.tabBtnText, tab === 'ALL' && styles.tabBtnTextActive]}>
-              All Doctors ({doctors.length})
+              All ({doctors.length})
             </Text>
           </TouchableOpacity>
         </View>

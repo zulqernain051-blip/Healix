@@ -7,16 +7,15 @@ import {
   View,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
-  Alert,
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, Button, Avatar, Divider } from 'react-native-paper';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
-import { navigate, goBack } from '../../../utils/navigation';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { navigate } from '../../../utils/navigation';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../../theme';
 
 import { RequestTrackingStepper } from '../../../components/patient/RequestTrackingStepper';
@@ -78,7 +77,8 @@ export default function RequestDetailsScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+        <ClinicalHeader showBack eyebrow="CARE REQUEST" title="Request Details" />
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={COLORS.primaryText} />
           <Text style={styles.loadingText}>Loading care request...</Text>
@@ -89,14 +89,8 @@ export default function RequestDetailsScreen() {
 
   if (isError || !request) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => goBack()}>
-            <Ionicons name="chevron-back" size={24} color={COLORS.primaryText} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Request Details</Text>
-          <View style={{ width: 40 }} />
-        </View>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+        <ClinicalHeader showBack eyebrow="CARE REQUEST" title="Request Details" />
         <View style={styles.centerContainer}>
           <MaterialCommunityIcons name="alert-circle-outline" size={48} color={COLORS.red} />
           <Text style={styles.errorText}>Failed to load request details.</Text>
@@ -109,6 +103,8 @@ export default function RequestDetailsScreen() {
   }
 
   const reqData = request as any;
+  const listingId = reqData?.marketplaceListing?.id;
+  const offersList: any[] = reqData?.marketplaceListing?.offers || [];
   const visit = reqData?.visit || (reqData?.visits && reqData.visits.length > 0 ? reqData.visits[0] : null);
   const latestAssessment = visit?.assessments && visit.assessments.length > 0 ? visit.assessments[0] : null;
   const latestVitals = visit?.vitals && visit.vitals.length > 0 ? visit.vitals[0] : null;
@@ -204,17 +200,13 @@ export default function RequestDetailsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDarkTheme ? 'light-content' : 'dark-content'} />
-      
-      {/* Header */}
-      <View style={styles.headerRow}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBack()}>
-          <Ionicons name="chevron-back" size={24} color={COLORS.primaryText} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Request Details</Text>
-        <View style={{ width: 40 }} />
-      </View>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+      <ClinicalHeader
+        showBack
+        eyebrow="CARE COORDINATION"
+        title="Request &amp; Offers"
+        subtitle={`#${String(request.id).substring(0, 8).toUpperCase()} · ${request.status.replaceAll('_', ' ')}`}
+      />
 
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Order Header Card */}
@@ -465,6 +457,44 @@ export default function RequestDetailsScreen() {
               <MaterialCommunityIcons name="qrcode-scan" size={18} color={COLORS.onAccent} style={{ marginRight: 8 }} />
               <Text style={styles.visitCheckInButtonText}>Show Visit QR Code & Details</Text>
             </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Nurse Offers & Marketplace Comparison (FYP Screen 8.3) */}
+        {request.status === 'OPEN' && (
+          <View style={styles.orderHeaderCard}>
+            <View style={styles.orderTitleGroup}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.orderId}>Incoming Nurse Offers</Text>
+                <Text style={styles.orderSubtitle}>
+                  {offersList.length > 0
+                    ? `${offersList.length} verified PNC offer(s) ready to compare`
+                    : 'Nurses in the marketplace are reviewing your request'}
+                </Text>
+              </View>
+              <View style={[styles.statusPill, { backgroundColor: COLORS.blueLight }]}>
+                <Text style={[styles.statusText, { color: COLORS.primaryText }]}>
+                  {offersList.length} BIDS
+                </Text>
+              </View>
+            </View>
+            <Divider style={styles.divider} />
+            <Button
+              mode="contained"
+              buttonColor={COLORS.navy}
+              textColor={COLORS.onAccent}
+              icon="account-search-outline"
+              onPress={() =>
+                navigate(
+                  listingId
+                    ? (`/(patient)/marketplace/${listingId}` as any)
+                    : '/(patient)/marketplace'
+                )
+              }
+              style={{ borderRadius: RADIUS.md }}
+            >
+              {offersList.length > 0 ? 'Compare Nurse Offers & Accept' : 'Open Marketplace Bids'}
+            </Button>
           </View>
         )}
 

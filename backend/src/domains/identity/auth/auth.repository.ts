@@ -169,6 +169,22 @@ export class AuthRepository {
     return result;
   }
 
+  public static async verifyEmailWithOtp(userId: string, otpId: string, activate: boolean) {
+    return prisma.$transaction(async tx => {
+      const now = new Date();
+      const otp = await tx.otpCode.updateMany({
+        where: { id: otpId, userId, consumed: false, expiresAt: { gt: now } },
+        data: { consumed: true },
+      });
+      if (!otp.count) throw new AppError('Invalid or expired OTP code', 400);
+      const account = await tx.user.updateMany({
+        where: { id: userId, deletedAt: null, status: { not: UserStatus.SUSPENDED } },
+        data: { emailVerifiedAt: now, ...(activate ? { status: UserStatus.ACTIVE } : {}) },
+      });
+      if (!account.count) throw new AppError('Account is unavailable.', 403);
+    });
+  }
+
   public static async updateUserStatus(userId: string, status: UserStatus) {
     return prisma.user.update({
       where: { id: userId },

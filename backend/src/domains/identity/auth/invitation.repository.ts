@@ -7,22 +7,22 @@ export class InvitationRepository {
     return prisma.invitation.findUnique({ where: { tokenHash } });
   }
 
-  static register(invitationId: string, role: 'ADMIN' | 'DOCTOR' | 'PARAMEDIC' | 'NURSE' | 'PATIENT', data: RegisterInvitedPayload, passwordHash: string) {
+  static register(invitationId: string, role: 'ADMIN' | 'DOCTOR' | 'PARAMEDIC' | 'NURSE' | 'PATIENT', data: RegisterInvitedPayload, passwordHash: string, tokenHash: string) {
     return prisma.$transaction(async tx => {
       const claimed = await tx.invitation.updateMany({
-        where: { id: invitationId, usedAt: null, expiresAt: { gt: new Date() } },
+        where: { id: invitationId, tokenHash, usedAt: null, expiresAt: { gt: new Date() } },
         data: { usedAt: new Date() }
       });
       if (claimed.count === 0) throw new AppError('Invitation is expired or already used.', 400);
       const user = await tx.user.create({ data: {
         email: data.email.trim().toLowerCase(), phone: data.phone, fullName: data.fullName,
         passwordHash, role,
-        emailVerificationRequired: role !== 'DOCTOR' && role !== 'PARAMEDIC',
-        status: role === 'DOCTOR' || role === 'PARAMEDIC' ? 'ACTIVE' : 'PENDING_VERIFICATION'
+        emailVerificationRequired: role !== 'PARAMEDIC',
+        status: role === 'PARAMEDIC' ? 'ACTIVE' : 'PENDING_VERIFICATION'
       } });
       if (role === 'DOCTOR') {
         await tx.doctor.create({ data: { userId: user.id, cnic: data.cnic, pmdcNumber: data.professionalId!,
-          bio: data.specialization, verificationStatus: 'VERIFIED', verificationApprovedAt: new Date() } });
+          bio: data.specialization, verificationStatus: 'PENDING' } });
       } else if (role === 'PATIENT') {
         await tx.patient.create({data:{userId:user.id,cnic:data.cnic}});
       } else if (role === 'NURSE') {

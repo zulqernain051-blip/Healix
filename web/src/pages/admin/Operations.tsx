@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, useAuthStore } from '../../store/auth';
+import { DateTimePickerField, datetimeLocalToIso, isoToDatetimeLocal } from '../../components/DateTimeInput';
 
 const PROFILE_REASONS = [
   'Verified user contact correction requested by account holder',
@@ -457,11 +458,10 @@ export default function Operations() {
                           />
                         </label>
                         <label>
-                          Actual completion time (ISO)
-                          <input
-                            placeholder="2026-10-06T09:00:00Z"
-                            value={times[item.id] || ''}
-                            onChange={e => setTimes({ ...times, [item.id]: e.target.value })}
+                          Actual completion date &amp; time
+                          <DateTimePickerField
+                            value={isoToDatetimeLocal(times[item.id] || '')}
+                            onChange={e => setTimes({ ...times, [item.id]: datetimeLocalToIso(e.target.value) })}
                           />
                         </label>
                       </>
@@ -546,15 +546,24 @@ export default function Operations() {
               <div className="form-grid-2">
                 {(['amount', 'reference', 'recordedAt', 'reason'] as const).map(field => (
                   <label key={field} style={{ textTransform: 'capitalize' }}>
-                    {field}
-                    <input
-                      required
-                      type={field === 'amount' ? 'number' : 'text'}
-                      min={field === 'amount' ? 0 : undefined}
-                      step={field === 'amount' ? '0.01' : undefined}
-                      value={(commission as any)[field]}
-                      onChange={e => setCommission({ ...commission, [field]: e.target.value })}
-                    />
+                    {field === 'recordedAt' ? 'Recorded Date & Time' : field}
+                    {field === 'recordedAt' ? (
+                      <DateTimePickerField
+                        required
+                        value={isoToDatetimeLocal(commission.recordedAt)}
+                        onChange={e => setCommission({ ...commission, recordedAt: datetimeLocalToIso(e.target.value) })}
+                      />
+                    ) : (
+                      <input
+                        className="form-input"
+                        required
+                        type={field === 'amount' ? 'number' : 'text'}
+                        min={field === 'amount' ? 0 : undefined}
+                        step={field === 'amount' ? '0.01' : undefined}
+                        value={(commission as any)[field]}
+                        onChange={e => setCommission({ ...commission, [field]: e.target.value })}
+                      />
+                    )}
                   </label>
                 ))}
               </div>

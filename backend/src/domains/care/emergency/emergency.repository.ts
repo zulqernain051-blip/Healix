@@ -3,6 +3,7 @@ import { AppError } from '../../../common/errors/AppError';
 import { HTTP_STATUS } from '../../../common/constants';
 import { OutboxRepository } from '../../../common/events/outbox.repository';
 import { EVENTS } from '../../../common/events/app-event-bus';
+import { Coordinates, distanceKm } from './distance';
 
 export class EmergencyRepository {
   public static async findActiveDispatchForPatient(patientId: string, tx?: any) {
@@ -53,9 +54,9 @@ export class EmergencyRepository {
     return busy ? null : selected;
   }
 
-  public static async findAvailableAmbulance(tx?: any) {
+  public static async findAvailableAmbulance(tx?: any, pickup?: Coordinates) {
     const db = tx || prisma;
-    return db.ambulance.findFirst({
+    const query = {
       where: {
         status: 'AVAILABLE',
         dispatches: {
@@ -64,8 +65,13 @@ export class EmergencyRepository {
           }
         }
       },
-      orderBy: { vehicleNumber: 'asc' }
-    });
+      orderBy: { vehicleNumber: 'asc' as const }
+    };
+    if (!pickup) return db.ambulance.findFirst(query);
+    const available = await db.ambulance.findMany(query);
+    const distance = (vehicle: { latitude: number | null; longitude: number | null }) =>
+      vehicle.latitude == null || vehicle.longitude == null ? Infinity : distanceKm(pickup, { latitude: vehicle.latitude, longitude: vehicle.longitude });
+    return available.sort((a: any, b: any) => distance(a) - distance(b))[0] ?? null;
   }
 
   public static async findDefaultHospital(tx?: any) {
@@ -76,8 +82,10 @@ export class EmergencyRepository {
   public static async createEmergencyWorkflow(data: {
     patientId: string;
     visitId?: string;
-    doctorId: string; // The doctor triggering it
-    doctorUserId: string; // The doctor's user ID for triggeredBy
+    doctorId: string | null;
+    doctorUserId: string;
+    source?: 'NURSE';
+    pickup?: Coordinates;
     hospitalId?: string;
     notes?: string;
   }, tx?: any) {
@@ -90,8 +98,8 @@ export class EmergencyRepository {
       if (hospital.capacityStatus === 'FULL') throw new AppError('Selected hospital is marked full. Select another destination.', 409);
 
       // 2. Deterministically select available Healix ambulance
-      const ambulance = await this.findAvailableAmbulance(tClient);
-      if (!ambulance) {
+      const ambulance = await this.findAvailableAmbulance(tClient, data.pickup);
+      if (!ambulance && !data.source) {
         // Record EmergencyEvent so the patient's condition is tracked and surfaced to Admin
         // Persist the resource-shortage alert independently of a failed dispatch
         // transaction, otherwise the error rolls the emergency record back.
@@ -129,20 +137,20 @@ export class EmergencyRepository {
       if (await this.findActiveDispatchForPatient(data.patientId, tClient)) {
         throw new AppError('An active ambulance dispatch already exists for this patient.', HTTP_STATUS.CONFLICT);
       }
-      const claimed = await tClient.ambulance.updateMany({
+      const claimed = ambulance && await tClient.ambulance.updateMany({
         where: { id: ambulance.id, status: 'AVAILABLE' }, data: { status: 'DISPATCHED' }
       });
-      if (claimed.count === 0) throw new AppError('Ambulance was assigned by another request. Please retry.', HTTP_STATUS.CONFLICT);
+      if (claimed?.count === 0) throw new AppError('Ambulance was assigned by another request. Please retry.', HTTP_STATUS.CONFLICT);
 
       // 3. Workload-balanced eligible paramedic selection
-      const paramedic = await this.findLowestWorkloadParamedic(tClient);
+      const paramedic = ambulance ? await this.findLowestWorkloadParamedic(tClient) : null;
 
       // 4. Create EmergencyEvent as an independent entity with status and SLA
-      const existingEvent = await tClient.emergencyEvent.findFirst({ where: { patientId: data.patientId, assignedDoctorId: data.doctorId, status: 'ACTIVE' }, orderBy: { createdAt: 'desc' } });
+      const existingEvent = await tClient.emergencyEvent.findFirst({ where: { patientId: data.patientId, assignedDoctorId: data.doctorId, status: 'ACTIVE', ...(data.source ? { visitId: data.visitId } : {}) }, orderBy: { createdAt: 'desc' } });
       const eventData = {
           patientId: data.patientId,
           visitId: data.visitId || existingEvent?.visitId || null,
-          source: 'DOCTOR',
+          source: data.source ?? 'DOCTOR',
           severity: 'CRITICAL',
           status: 'ACTIVE',
           assignedDoctorId: data.doctorId,

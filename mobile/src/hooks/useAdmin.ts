@@ -145,6 +145,52 @@ export function useRevokeDoctor() {
   });
 }
 
+export function useAdminParamedicCredentials() {
+  return useQuery({
+    queryKey: ['admin', 'paramedics', 'credentials'],
+    queryFn: () => adminApi.getParamedicCredentials(),
+  });
+}
+
+export function useAdminPendingParamedics() {
+  return useQuery({
+    queryKey: ['admin', 'paramedics', 'pending'],
+    queryFn: () => adminApi.getPendingParamedics(),
+  });
+}
+
+export function useApproveParamedic() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (paramedicId: string) => adminApi.approveParamedic(paramedicId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'paramedics'] });
+    },
+  });
+}
+
+export function useRejectParamedic() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ paramedicId, reason }: { paramedicId: string; reason: string }) =>
+      adminApi.rejectParamedic(paramedicId, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'paramedics'] });
+    },
+  });
+}
+
+export function useRevokeParamedic() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ paramedicId, reason }: { paramedicId: string; reason: string }) =>
+      adminApi.revokeParamedic(paramedicId, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'paramedics'] });
+    },
+  });
+}
+
 
 export function useAdminCases(status?: string) {
   return useQuery({

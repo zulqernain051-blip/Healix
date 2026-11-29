@@ -2,7 +2,8 @@ import { useAppTheme, useThemeValue, usePaperTheme } from '../../theme/ThemeProv
 import type { ThemeColors } from '../../theme';
 import { useState } from 'react';
 import { ScrollView, View, StyleSheet } from 'react-native';
-import { Appbar, Button, Card, Chip, Dialog, Portal, Text, TextInput, Switch, Provider as PaperProvider } from 'react-native-paper';
+import { Appbar, Button, Card, Chip, Portal, Text, TextInput, Switch, Provider as PaperProvider } from 'react-native-paper';
+import { ClinicalDialog as Dialog } from '../../components/common/ClinicalDialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../../api/admin.api';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../theme';

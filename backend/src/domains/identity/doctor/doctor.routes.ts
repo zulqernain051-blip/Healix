@@ -3,6 +3,7 @@ import { protect } from '../../../common/middleware/authMiddleware';
 import { DoctorController } from './doctor.controller';
 
 import homeVisitsRouter from './home-visits.routes';
+import doctorVerificationRouter from './doctor-verification.routes';
 
 const router = Router();
 const verifiedDoctor = (req: any, res: any, next: any) => {
@@ -15,6 +16,7 @@ const verifiedDoctor = (req: any, res: any, next: any) => {
 
 // Apply auth middleware to all endpoints
 router.use(protect);
+router.use(doctorVerificationRouter);
 router.use(homeVisitsRouter);
 
 // Queue APIs

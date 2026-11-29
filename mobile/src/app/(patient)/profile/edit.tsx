@@ -18,6 +18,7 @@ import { usePatientProfile, useUpdatePatientProfile } from '../../../hooks/usePa
 import { SPACING, RADIUS } from '../../../theme';
 import { LoadingState } from '../../../components/common/LoadingState';
 import { ErrorState } from '../../../components/common/ErrorState';
+import { DateField } from '../../../components/common/DateTimeField';
 
 export default function ProfileEditScreen() {
   const { dark: isDarkTheme } = useAppTheme();
@@ -122,25 +123,18 @@ export default function ProfileEditScreen() {
             </HelperText>
           )}
 
-          <TextInput
+          <DateField
             label="Date of Birth (YYYY-MM-DD)"
             value={dob}
             placeholder="e.g. 1995-12-30"
-            placeholderTextColor={COLORS.textBody}
+            maxDate={new Date().toISOString().split('T')[0]}
             onChangeText={setDob}
-            mode="outlined"
             error={dob.length > 0 && !isDobValid(dob)}
-            style={styles.input}
-            outlineColor={COLORS.emeraldLight}
+            helperText={dob.length > 0 && !isDobValid(dob) ? 'Must be YYYY-MM-DD format (not in the future)' : undefined}
+            outlineColor={COLORS.inputBorder}
             activeOutlineColor={COLORS.emerald}
-            textColor={COLORS.textDark}
-            theme={{ colors: { onSurfaceVariant: COLORS.textBody } }}
+            style={styles.input}
           />
-          {dob.length > 0 && !isDobValid(dob) && (
-            <HelperText type="error" visible={true} style={styles.errorHelper}>
-              Must be YYYY-MM-DD format
-            </HelperText>
-          )}
 
           <TextInput
             label="Gender"

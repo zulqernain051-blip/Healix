@@ -194,8 +194,8 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
   },
   menuContainer: {
     backgroundColor: COLORS.surfaceCard,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
     padding: SPACING.lg,
     paddingBottom: SPACING.xxl,
     borderTopWidth: 1,

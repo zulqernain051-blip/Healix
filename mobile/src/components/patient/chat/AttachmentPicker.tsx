@@ -3,7 +3,7 @@ import { useAppTheme, useThemeValue } from '../../../theme/ThemeProvider';
 import type { ThemeColors } from '../../../theme';
 import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet, Modal } from 'react-native';
-import { RADIUS, SPACING } from '../../../theme';
+import { SPACING } from '../../../theme';
 
 interface AttachmentPickerProps {
   visible: boolean;
@@ -65,8 +65,8 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
   },
   attachMenuCard: {
     backgroundColor: COLORS.bg,
-    borderTopLeftRadius: RADIUS.lg,
-    borderTopRightRadius: RADIUS.lg,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
     padding: SPACING.lg,
     borderTopWidth: 1,
     borderTopColor: COLORS.emeraldLight,

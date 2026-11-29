@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAdminStore } from '../../store/admin';
-import { Search, Download, Calendar } from 'lucide-react';
+import { webRequest } from '../../store/auth';
+import { DatePickerField } from '../../components/DateTimeInput';
+import { Search, Download } from 'lucide-react';
 
 export default function AuditLogs() {
   const { auditLogsData, fetchAuditLogs } = useAdminStore();
@@ -17,12 +19,10 @@ export default function AuditLogs() {
 
   const handleExport = async () => {
     try {
-      const token = localStorage.getItem('healix_web_token');
-      const res = await fetch('/api/v1/admin/audit-logs/export', {
+      const res = await webRequest('/admin/audit-logs/export', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ adminId, action, entityType, fromDate, toDate }),
       });
@@ -35,6 +35,7 @@ export default function AuditLogs() {
       document.body.appendChild(a);
       a.click();
       a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (e: any) {
       alert(e.message || 'Export failed');
     }
@@ -76,11 +77,10 @@ export default function AuditLogs() {
           <option value="CONFIG">System Config</option>
         </select>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Calendar size={16} style={{ color: 'var(--text-muted)' }} />
-          <input type="date" className="form-input" value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(1); }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <DatePickerField aria-label="From Date" value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(1); }} />
           <span style={{ color: 'var(--text-muted)' }}>to</span>
-          <input type="date" className="form-input" value={toDate} onChange={(e) => { setToDate(e.target.value); setPage(1); }} />
+          <DatePickerField aria-label="To Date" value={toDate} min={fromDate || undefined} onChange={(e) => { setToDate(e.target.value); setPage(1); }} />
         </div>
       </div>
 
