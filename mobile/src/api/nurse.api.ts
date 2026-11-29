@@ -23,6 +23,9 @@ export const nurseApi = {
   uploadDocument: (nurseId: string, data: { documentType: string; fileUrl: string }) =>
     apiClient.post(`/nurses/${nurseId}/verification/upload`, data),
 
+  resubmitVerification: (nurseId: string, data: { pncNumber?: string; licenseNumber?: string; note?: string }) =>
+    apiClient.post(`/nurses/${nurseId}/verification/resubmit`, data),
+
   addQualification: (nurseId: string, data: { title: string; issuingBody: string; yearObtained: number }) =>
     apiClient.post(`/nurses/${nurseId}/qualifications`, data),
 
