@@ -30,12 +30,14 @@ export class AmbulanceService {
     }
     const parsed = ambulanceSchema.safeParse(data);
     if (!parsed.success) throw new AppError(parsed.error.issues.map(i => i.message).join('; '), 400);
+    if ((parsed.data.latitude == null) !== (parsed.data.longitude == null)) throw new AppError('Supply both vehicle coordinates or leave both blank.', 400);
     return prisma.ambulance.create({ data: parsed.data });
   }
 
   public static async updateAmbulance(id: string, data: any) {
     const parsed = ambulanceSchema.partial().safeParse(data);
     if (!parsed.success) throw new AppError(parsed.error.issues.map(i => i.message).join('; '), 400);
+    if ((parsed.data.latitude === undefined) !== (parsed.data.longitude === undefined) || (parsed.data.latitude == null) !== (parsed.data.longitude == null)) throw new AppError('Supply both vehicle coordinates or leave both blank.', 400);
     return prisma.$transaction(async tx => {
       const rows = await tx.$queryRaw<any[]>`SELECT "id" FROM "ambulances" WHERE "id" = ${id} FOR UPDATE`;
       if (!rows.length) throw new AppError('Ambulance not found', 404);
