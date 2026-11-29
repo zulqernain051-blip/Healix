@@ -128,6 +128,33 @@ test('browser attachments use actual file blobs', async () => {
   assert.equal(posted.get('file').name, 'file.txt'); assert.equal(await posted.get('file').text(), 'attachment');
 });
 
+test('native voice uploads produce Expo 58 FormData parts with bytes()', async () => {
+  const { appendMultipartFile } = loadTs('src/utils/fileTransfer.ts', {
+    'react-native': { Platform: { OS: 'android' } },
+    '../api/client': { apiClient: {} },
+    'expo-file-system': {
+      File: class {
+        constructor(uri) { this.uri = uri; }
+        async arrayBuffer() { return new TextEncoder().encode('voice-bytes').buffer; }
+      },
+    },
+  });
+  const captured = [];
+  const fakeForm = { append: (k, v) => captured.push([k, v]) };
+  await appendMultipartFile(fakeForm, 'file', {
+    uri: '/data/user/0/cache/voice.m4a',
+    name: 'voice-1.m4a',
+    mimeType: 'audio/mp4',
+  });
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0][0], 'file');
+  assert.equal(captured[0][1].name, 'voice-1.m4a');
+  assert.equal(captured[0][1].type, 'audio/mp4');
+  assert.equal(typeof captured[0][1].bytes, 'function');
+  const bytes = await captured[0][1].bytes();
+  assert.equal(new TextDecoder().decode(bytes), 'voice-bytes');
+});
+
 test('pending nurses can reach onboarding only', () => {
   assert.equal(getAuthRedirect('NURSE', ['(nurse)', '(tabs)', 'home'], 'PENDING_VERIFICATION'), '/(nurse)/profile/verification');
   assert.equal(getAuthRedirect('NURSE', ['(nurse)', 'profile', 'verification'], 'PENDING_VERIFICATION'), null);
