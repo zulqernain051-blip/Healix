@@ -8,6 +8,8 @@ export const ambulanceSchema = z.object({
   provider: z.string().trim().max(120).optional(),
   contactNumber: z.string().trim().max(40).optional(),
   status: z.enum(['AVAILABLE', 'INACTIVE']).default('AVAILABLE'),
+  latitude: z.number().finite().min(-90).max(90).nullable().optional(),
+  longitude: z.number().finite().min(-180).max(180).nullable().optional(),
 });
 export const hospitalSchema = z.object({
   name: z.string().trim().min(1).max(200),
