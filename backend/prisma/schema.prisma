@@ -153,6 +153,9 @@ model Doctor {
   availabilities         DoctorAvailability[]
   emergencyAvailable     Boolean              @default(false)
   isProfessional         Boolean              @default(false)
+  hospitalId             String?
+  hospital               Hospital?            @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
+  consultationVisits     Visit[]              @relation("VisitConsultingDoctor")
 
   @@map("doctors")
 }
@@ -355,6 +358,7 @@ model Visit {
   sourceContractId String?
   nurseId          String?
   doctorId         String?
+  consultingDoctorId String?
   notes            String?
   acceptedAt       DateTime?
   startedAt        DateTime?
@@ -378,6 +382,7 @@ model Visit {
   symptoms         VisitSymptom[]
   verifications    VisitVerification[]
   doctor           Doctor?             @relation(fields: [doctorId], references: [id])
+  consultingDoctor Doctor?             @relation("VisitConsultingDoctor", fields: [consultingDoctorId], references: [id], onDelete: SetNull)
   nurse            Nurse?              @relation(fields: [nurseId], references: [id])
   request          CareRequest         @relation(fields: [requestId], references: [id], onDelete: Cascade)
   vitals           VitalsRecord[]
@@ -995,6 +1000,8 @@ model Ambulance {
   type          String              @default("BASIC") // BASIC, ADVANCED, ICU
   provider      String?             @default("Healix Fleet")
   contactNumber String?
+  latitude      Float?
+  longitude     Float?
   status        String              @default("AVAILABLE") // AVAILABLE, DISPATCHED, INACTIVE
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @default(now()) @updatedAt
@@ -1013,6 +1020,7 @@ model Hospital {
   isCharity         Boolean             @default(false)
   capacityUpdatedAt DateTime            @default(now())
   dispatches        AmbulanceDispatch[]
+  doctors           Doctor[]
 
   @@map("hospitals")
 }
