@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAdminStore } from '../../store/admin';
-import { FileText, Check, X, ShieldAlert, Award } from 'lucide-react';
+import { openProtectedDoc } from '../../utils/openProtectedDoc';
+import { FileText, Check, X, RotateCcw } from 'lucide-react';
 
 export default function DoctorVerification() {
   const {
@@ -10,7 +11,7 @@ export default function DoctorVerification() {
     isLoading
   } = useAdminStore();
 
-  const [activeTab, setActiveTab] = useState<'PENDING' | 'VERIFIED'>('PENDING');
+  const [activeTab, setActiveTab] = useState<'PENDING' | 'VERIFIED' | 'REVOKED'>('PENDING');
 
   // Modal Control
   const [selectedDoctor, setSelectedDoctor] = useState<any | null>(null);
@@ -20,17 +21,24 @@ export default function DoctorVerification() {
   useEffect(() => {
     if (activeTab === 'PENDING') {
       fetchPendingDoctors().catch(() => {});
-    } else {
+    } else if (activeTab === 'VERIFIED') {
       fetchAllDoctors('VERIFIED').catch(() => {});
+    } else {
+      fetchAllDoctors('').catch(() => {});
     }
   }, [activeTab]);
 
+  const revokedOrRejectedDoctors = doctorsList.filter(
+    (d: any) => d.verificationStatus === 'REVOKED' || d.verificationStatus === 'REJECTED'
+  );
+
   const handleApprove = async (id: string) => {
-    if (!window.confirm('Are you sure you want to approve this doctor?')) return;
+    if (!window.confirm('Are you sure you want to verify / restore this doctor?')) return;
     try {
       await approveDoctor(id);
       alert('Doctor verified successfully');
       fetchPendingDoctors().catch(() => {});
+      fetchAllDoctors('').catch(() => {});
     } catch (e: any) {
       alert(e.message || 'Approval failed');
     }
@@ -81,6 +89,9 @@ export default function DoctorVerification() {
         <button className={`tab-btn ${activeTab === 'VERIFIED' ? 'active' : ''}`} onClick={() => setActiveTab('VERIFIED')}>
           Verified Registry
         </button>
+        <button className={`tab-btn ${activeTab === 'REVOKED' ? 'active' : ''}`} onClick={() => setActiveTab('REVOKED')}>
+          Revoked &amp; Rejected ({revokedOrRejectedDoctors.length})
+        </button>
       </div>
 
       {activeTab === 'PENDING' ? (
@@ -98,15 +109,20 @@ export default function DoctorVerification() {
                       <strong>PMDC Number:</strong> {doctor.pmdcNumber}
                     </div>
                   </div>
+                  {(doctor.revocationReason || doctor.rejectionReason) && (
+                    <div style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '6px', background: 'rgba(245, 158, 11, 0.1)', fontSize: '12.5px' }}>
+                      <strong>Prior Note / Appeal:</strong> {doctor.revocationReason || doctor.rejectionReason}
+                    </div>
+                  )}
 
                   <div style={{ marginTop: '16px' }}>
                     <h4 style={{ fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '8px' }}>Submitted Verification Documents</h4>
                     <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                       {(doctor.user.documents || []).map((doc: any) => (
-                        <a key={doc.id} href={doc.fileUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <button key={doc.id} type="button" onClick={() => void openProtectedDoc(doc.fileUrl)} className="btn btn-ghost btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                           <FileText size={14} />
                           <span>{doc.documentType}</span>
-                        </a>
+                        </button>
                       ))}
                       {(doctor.user.documents || []).length === 0 && (
                         <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No verification documents uploaded.</span>
@@ -134,6 +150,48 @@ export default function DoctorVerification() {
               <CheckCircle2Icon />
               <h3>All caught up!</h3>
               <p>No doctor credential verification requests are currently pending in the operations queue.</p>
+            </div>
+          )}
+        </div>
+      ) : activeTab === 'REVOKED' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {revokedOrRejectedDoctors.map((doctor: any) => (
+            <div key={doctor.id} className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontSize: '16px', fontWeight: '700' }}>{doctor.user.fullName}</h3>
+                    <span className="badge badge-red">{doctor.verificationStatus}</span>
+                  </div>
+                  <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                    Email: {doctor.user.email} | Phone: {doctor.user.phone} | PMDC: {doctor.pmdcNumber}
+                  </div>
+                  {(doctor.revocationReason || doctor.rejectionReason) && (
+                    <div style={{ marginTop: '8px', fontSize: '13px', color: 'var(--red)' }}>
+                      <strong>Reason:</strong> {doctor.revocationReason || doctor.rejectionReason}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
+                    {(doctor.user.documents || []).map((doc: any) => (
+                      <button key={doc.id} type="button" onClick={() => void openProtectedDoc(doc.fileUrl)} className="btn btn-ghost btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <FileText size={14} />
+                        <span>{doc.documentType}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button className="btn btn-primary" onClick={() => void handleApprove(doctor.id)}>
+                  <RotateCcw size={15} />
+                  Re-Verify &amp; Restore
+                </button>
+              </div>
+            </div>
+          ))}
+          {revokedOrRejectedDoctors.length === 0 && (
+            <div className="empty-state">
+              <CheckCircle2Icon />
+              <h3>None revoked or rejected</h3>
+              <p>There are currently no revoked or rejected doctor credentials.</p>
             </div>
           )}
         </div>
