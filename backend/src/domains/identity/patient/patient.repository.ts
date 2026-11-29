@@ -3,6 +3,16 @@ import { Prisma } from '@prisma/client';
 
 export class PatientRepository {
   static countActiveContracts(patientId: string) { return prisma.contract.count({ where: { patientId, status: 'ACTIVE' } }); }
+  static async hasNurseHistoryAccess(patientId: string, nurseUserId: string) {
+    return Boolean(await prisma.visit.findFirst({
+      where: {
+        request: { patientId },
+        nurse: { userId: nurseUserId, verificationStatus: 'VERIFIED' },
+        status: { in: ['SCHEDULED', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED'] },
+      },
+      select: { id: true },
+    }));
+  }
   public static async hasCareRelationship(patientId: string, userId: string, role: string) {
     let relation: Prisma.PatientWhereInput;
     if (role === 'NURSE') {
