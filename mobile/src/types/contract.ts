@@ -60,7 +60,7 @@ export interface Contract {
   approvals?: ContractApproval[];
   auditLogs?: ContractAuditLog[];
   sourceOffer?: any;
-  careRequest?: CareRequestResponse;
+  careRequest?: CareRequestResponse & { recurringPattern?: { frequency: string; endDate: string; occurrencesRemaining: number } | null };
 }
 
 export interface CreateContractDto {
