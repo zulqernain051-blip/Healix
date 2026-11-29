@@ -1,6 +1,27 @@
 import { prisma } from '../../../common/config/database';
+import { AppError } from '../../../common/errors/AppError';
+
+const messageDetails = {
+  sender: { select: { id: true, fullName: true, role: true } },
+  replyTo: { select: {
+    id: true, threadId: true, senderId: true, contentType: true, contentUrlOrText: true,
+    sender: { select: { fullName: true } },
+  } },
+} as const;
 
 export class ChatRepository {
+  static findParticipantAttachment(threadId: string, messageId: string, userId: string) {
+    return prisma.chatMessage.findFirst({
+      where: {
+        id: messageId,
+        threadId,
+        contentType: { in: ['IMAGE', 'AUDIO', 'VOICE', 'VIDEO', 'DOCUMENT', 'FILE'] },
+        thread: { OR: [{ participantAId: userId }, { participantBId: userId }] },
+      },
+      select: { contentUrlOrText: true, fileMetadata: true },
+    });
+  }
+
   static async createAiChatMessage(patientId: string, sender: string, messageText: string, severityFlag: boolean) {
     return prisma.aiChatMessage.create({
       data: {
@@ -56,6 +77,57 @@ export class ChatRepository {
     });
   }
 
+  static async findThreadParticipantDetails(userId: string) {
+    return prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        fullName: true,
+        role: true,
+        phone: true,
+        email: true,
+        status: true,
+        createdAt: true,
+        nurse: {
+          select: {
+            id: true,
+            pncNumber: true,
+            verificationStatus: true,
+            experience: true,
+            bio: true,
+            photoUrl: true,
+            available: true,
+            specializations: {
+              select: {
+                id: true,
+                specialization: true,
+                certified: true,
+              },
+            },
+          },
+        },
+        doctor: {
+          select: {
+            id: true,
+            pmdcNumber: true,
+            verificationStatus: true,
+            emergencyAvailable: true,
+            isProfessional: true,
+            bio: true,
+          },
+        },
+        patient: {
+          select: {
+            id: true,
+            city: true,
+            gender: true,
+            photoUrl: true,
+          },
+        },
+      },
+    });
+  }
+
   static async findChatThreadBetweenParticipants(p1Id: string, p2Id: string, type?: string) {
     const [pAId, pBId] = p1Id < p2Id ? [p1Id, p2Id] : [p2Id, p1Id];
     const where: any = {
@@ -86,51 +158,48 @@ export class ChatRepository {
     replyToId?: string,
     fileMetadata?: any
   ) {
-    const thread = await prisma.chatThread.update({
-      where: { id: threadId },
-      data: {
-        updatedAt: new Date(),
-        messages: {
-          create: {
-            senderId,
-            contentType,
-            contentUrlOrText,
-            replyToId,
-            fileMetadata: fileMetadata ? fileMetadata : undefined
-          },
-        },
-      },
-      include: {
-        messages: {
-          orderBy: { sentAt: 'desc' },
-          take: 1,
-        },
-      },
+    return prisma.$transaction(async tx => {
+      if (replyToId && !await tx.chatMessage.findFirst({ where: { id: replyToId, threadId }, select: { id: true } })) {
+        throw new AppError('The message you are replying to is unavailable in this conversation.', 400);
+      }
+      const message = await tx.chatMessage.create({
+        data: { threadId, senderId, contentType, contentUrlOrText, replyToId, fileMetadata },
+        include: messageDetails,
+      });
+      await tx.chatThread.update({ where: { id: threadId }, data: { updatedAt: message.sentAt } });
+      return message;
     });
-    return thread.messages[0];
   }
 
-  static async findChatMessages(threadId: string, page: number = 1, limit: number = 30) {
+  static async findChatMessages(threadId: string, page: number = 1, limit: number = 30, before?: string) {
     const skip = (page - 1) * limit;
+    const anchor = before && await prisma.chatMessage.findFirst({ where: { id: before, threadId }, select: { id: true, sentAt: true } });
+    if (before && !anchor) return { messages: [], page, limit, total: 0, hasMore: false, nextCursor: null };
     const [messages, total] = await Promise.all([
       prisma.chatMessage.findMany({
-        where: { threadId },
-        include: {
-          sender: { select: { id: true, fullName: true, role: true } },
-        },
-        orderBy: { sentAt: 'desc' },
-        skip,
-        take: limit,
+        where: { threadId, ...(anchor ? { OR: [
+          { sentAt: { lt: anchor.sentAt } }, { sentAt: anchor.sentAt, id: { lt: anchor.id } },
+        ] } : {}) },
+        include: messageDetails,
+        orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
+        skip: anchor ? 0 : skip,
+        take: limit + 1,
       }),
       prisma.chatMessage.count({ where: { threadId } }),
     ]);
 
+    const hasMore = messages.length > limit;
+    const items = messages.slice(0, limit).map(message => ({
+      ...message,
+      replyTo: message.replyTo?.threadId === threadId ? message.replyTo : null,
+    }));
     return {
-      messages,
+      messages: items,
       page,
       limit,
       total,
-      hasMore: skip + messages.length < total,
+      hasMore,
+      nextCursor: hasMore ? items[items.length - 1].id : null,
     };
   }
 
@@ -223,13 +292,14 @@ export class ChatRepository {
 
   static async findActiveCaseOrPlan(patientUserId: string, doctorUserId: string) {
     // Check if there is an active case assignment for a visit involving the patient and doctor
-    return prisma.caseAssignment.findFirst({
+    const assignment = await prisma.caseAssignment.findFirst({
       where: {
         status: { in: ['ASSIGNED', 'IN_REVIEW'] },
         doctor: { userId: doctorUserId },
         visit: { request: { patient: { userId: patientUserId } } },
       },
     });
+    return assignment ?? prisma.visit.findFirst({ where: { status: { in: ['SCHEDULED', 'ACCEPTED', 'IN_PROGRESS'] }, request: { patient: { userId: patientUserId } }, OR: [{ doctor: { userId: doctorUserId } }, { consultingDoctor: { userId: doctorUserId } }] } });
   }
 
   static async findConsolidatedHistory(patientId: string) {
@@ -324,6 +394,10 @@ export class ChatRepository {
         visit: { nurseId },
       },
     });
+  }
+
+  static async findActiveNurseDoctorVisit(nurseId: string, doctorId: string) {
+    return prisma.visit.findFirst({ where: { nurseId, status: { in: ['SCHEDULED', 'ACCEPTED', 'IN_PROGRESS'] }, OR: [{ doctorId }, { consultingDoctorId: doctorId }] }, select: { id: true } });
   }
 
 }
