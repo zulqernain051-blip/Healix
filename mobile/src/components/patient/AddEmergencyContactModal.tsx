@@ -52,7 +52,7 @@ export const AddEmergencyContactModal: React.FC<AddEmergencyContactModalProps> =
 
 const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
   overlay: { flex: 1, backgroundColor: COLORS.modalBackdrop, justifyContent: 'center', padding: SPACING.lg },
-  modal: { backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.lg, padding: SPACING.xl, borderWidth: 1, borderColor: COLORS.inputBorder },
+  modal: { width: '100%', maxWidth: 500, alignSelf: 'center', backgroundColor: COLORS.surfaceCard, borderRadius: 0, padding: SPACING.xl, borderWidth: 1, borderColor: COLORS.inputBorder },
   title: { color: COLORS.textDark, fontSize: TYPOGRAPHY.sizes.md, fontWeight: '700', marginBottom: SPACING.md },
   input: { backgroundColor: COLORS.surface, borderRadius: RADIUS.md, padding: SPACING.md, color: COLORS.textDark, fontSize: 12, borderWidth: 1, borderColor: COLORS.inputBorder, marginBottom: SPACING.md },
   btnRow: { flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.sm },
