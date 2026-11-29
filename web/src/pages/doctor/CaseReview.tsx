@@ -19,6 +19,7 @@ export default function CaseReview({ caseId, onBack }: { caseId: string; onBack:
   // Form states
   const [submitting, setSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [feedback, setFeedback] = useState<{ message: string; error?: boolean }>();
   const [diagCode, setDiagCode] = useState('');
   const [diagDesc, setDiagDesc] = useState('');
   const [diagNotes, setDiagNotes] = useState('');
@@ -68,24 +69,26 @@ export default function CaseReview({ caseId, onBack }: { caseId: string; onBack:
     e.preventDefault();
     if (!active || submitting) return;
     setSubmitting(true);
+    setFeedback(undefined);
     try {
       if (activeFormTab === 'DIAGNOSIS') {
         await submitDiagnosis(caseId, { code: diagCode, description: diagDesc, notes: diagNotes });
-        alert('Diagnosis submitted successfully');
+        setFeedback({ message: 'Diagnosis saved.' });
       } else if (activeFormTab === 'CAREPLAN') {
         await submitCarePlan(caseId, { title: planTitle, goals: planGoals.filter(Boolean), interventions: planInts.filter(Boolean), durationWeeks: planWeeks });
-        setPlanRefresh(value => value + 1); alert('Care plan submitted successfully');
+        setPlanRefresh(value => value + 1);
+        setFeedback({ message: 'Care plan saved.' });
       } else if (activeFormTab === 'PRESCRIPTION') {
         await submitPrescription(caseId, { medications: meds.filter(m => m.drugName) });
-        alert('Prescription submitted successfully');
+        setFeedback({ message: 'Prescription saved.' });
 
       } else if (activeFormTab === 'CDSS') {
         await submitAiFeedback(caseId, { agree: cdssAgree, feedbackText: cdssText });
-        alert('AI feedback logged');
+        setFeedback({ message: 'Clinical feedback recorded.' });
       }
-      fetchCaseReview(caseId).catch(() => {});
+      void fetchCaseReview(caseId).catch(err => setLoadError(err.message || 'Unable to refresh this case'));
     } catch (err: any) {
-      alert(err.message || 'Submission failed');
+      setFeedback({ message: err.message || 'Submission failed.', error: true });
     } finally { setSubmitting(false); }
   };
 
@@ -98,6 +101,7 @@ export default function CaseReview({ caseId, onBack }: { caseId: string; onBack:
         </div>
         <button className="btn btn-ghost" onClick={onBack}>Back to Queue</button>
       </div>
+      {feedback && <p className="card" role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>}
 
       {patient?.id && <CarePlanManager key={patient.id} patientId={patient.id} refreshKey={planRefresh}/>}
       <div className="case-detail">
