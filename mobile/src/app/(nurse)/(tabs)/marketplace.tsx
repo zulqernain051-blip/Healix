@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { useMarketplaceListings } from '../../../hooks/useMarketplace';
 import { ListingCard } from '../../../components/marketplace/ListingCard';
 import { MarketplaceListing } from '../../../types/marketplace';
+import { ClinicalHeader } from '../../../components/common/ClinicalHeader';
 import { SPACING, TYPOGRAPHY, RADIUS } from '../../../theme';
 
 export default function NurseMarketplaceScreen() {
@@ -35,11 +36,16 @@ export default function NurseMarketplaceScreen() {
     );
   }
 
-  if (isError) {
+  if (isError && !listings) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.errorText}>Failed to load marketplace</Text>
-        <Text style={styles.errorDetail}>{(error as Error).message}</Text>
+      <View style={styles.container}>
+        <ClinicalHeader eyebrow="CARE MARKETPLACE" title="Available Jobs" />
+        <View style={styles.centered}>
+          <Text style={styles.errorText} accessibilityRole="alert">Failed to load marketplace</Text>
+          <Text style={styles.errorDetail}>{(error as Error).message}</Text>
+          <Button mode="contained" onPress={() => void refetch()}>Retry</Button>
+          <Button onPress={() => router.push('/(nurse)/marketplace/contracts' as any)}>View contracts</Button>
+        </View>
       </View>
     );
   }
@@ -56,23 +62,28 @@ export default function NurseMarketplaceScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerRow}>
-        <View style={styles.headerTextWrap}>
-          <Text style={styles.title}>Available Jobs</Text>
-          <Text style={styles.subtitle}>Browse and submit offers</Text>
-        </View>
-        <Button 
-          mode="outlined" 
-          onPress={() => router.push('/(nurse)/marketplace/contracts' as any)}
-          textColor={COLORS.primaryText}
-          style={styles.contractsBtn}
-        >
-          Contracts
-        </Button>
-      </View>
+      <ClinicalHeader
+        eyebrow="CARE MARKETPLACE"
+        title="Available Jobs"
+        subtitle="Browse nearby patient requests &amp; submit bids"
+        roundedBottom
+        rightSlot={
+          <Button
+            mode="contained"
+            compact
+            buttonColor={COLORS.headerAvatarBg}
+            textColor={COLORS.headerText}
+            onPress={() => router.push('/(nurse)/marketplace/contracts' as any)}
+          >
+            Contracts
+          </Button>
+        }
+      />
 
-      <TextInput mode="outlined" label="Filter by disclosed city" value={city} onChangeText={setCity} />
-      <TextInput mode="outlined" label="Filter service or required specialty" value={service} onChangeText={setService} />
+      <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, gap: SPACING.xs }}>
+        <TextInput mode="outlined" outlineColor={COLORS.inputBorder} activeOutlineColor={COLORS.navy} textColor={COLORS.textDark} style={{ backgroundColor: COLORS.surfaceCard }} label="Filter by disclosed city" value={city} onChangeText={setCity} />
+        <TextInput mode="outlined" outlineColor={COLORS.inputBorder} activeOutlineColor={COLORS.navy} textColor={COLORS.textDark} style={{ backgroundColor: COLORS.surfaceCard }} label="Filter service or required specialty" value={service} onChangeText={setService} />
+      </View>
       <View style={styles.filterRow}>
         {([['ALL', 'All requests'], ['BID', 'My bids'], ['NOT_BID', 'Not bid yet']] as const).map(([value, label]) =>
           <Button key={value} mode={offerFilter === value ? 'contained' : 'outlined'} buttonColor={offerFilter === value ? COLORS.navy : undefined} textColor={offerFilter === value ? COLORS.headerText : COLORS.primaryText} onPress={() => setOfferFilter(value)}>{label}</Button>
