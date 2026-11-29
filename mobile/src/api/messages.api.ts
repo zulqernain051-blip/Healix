@@ -1,5 +1,5 @@
-import { Platform } from 'react-native';
 import { apiClient } from './client';
+import { appendMultipartFile } from '../utils/multipartForm';
 
 export interface ChatMessage {
   id: string;
@@ -9,12 +9,17 @@ export interface ChatMessage {
   contentUrlOrText: string;
   status: string;
   sentAt: string;
+  fileMetadata?: { originalName?: string; mimeType?: string; size?: number; durationMs?: number; caption?: string } | null;
   readAt?: string;
   sender: {
     id: string;
     fullName: string;
     role: string;
   };
+  replyTo?: {
+    id: string; senderId: string; contentType: string; contentUrlOrText: string;
+    sender: { fullName: string };
+  } | null;
 }
 
 export interface ThreadConversation {
@@ -37,6 +42,45 @@ export interface PaginatedMessages {
   limit: number;
   total: number;
   hasMore: boolean;
+  nextCursor?: string | null;
+}
+
+export interface ThreadParticipantProfile {
+  threadId: string;
+  threadType: string;
+  participant: {
+    id: string;
+    fullName: string;
+    role: string;
+    phone?: string;
+    email?: string;
+    status?: string;
+    createdAt?: string;
+    nurse?: {
+      id: string;
+      pncNumber?: string;
+      verificationStatus?: string;
+      experience?: number | string;
+      bio?: string;
+      photoUrl?: string;
+      available?: boolean;
+      specializations?: Array<{ id: string; specialization: string; certified?: boolean }>;
+    } | null;
+    doctor?: {
+      id: string;
+      pmdcNumber?: string;
+      verificationStatus?: string;
+      emergencyAvailable?: boolean;
+      isProfessional?: boolean;
+      bio?: string;
+    } | null;
+    patient?: {
+      id: string;
+      city?: string;
+      gender?: string;
+      photoUrl?: string;
+    } | null;
+  };
 }
 
 export const messagesApi = {
@@ -51,37 +95,31 @@ export const messagesApi = {
   getOrCreateThread: (participantId: string) => 
     apiClient.post<any>(`/chat/threads`, { participantId }),
   
-  getMessagesUrl: (threadId: string, page: number = 1, limit: number = 30) => 
-    apiClient.get<PaginatedMessages>(`/chat/threads/${threadId}/messages?page=${page}&limit=${limit}`),
+  getMessagesUrl: (threadId: string, before?: string) =>
+    apiClient.get<PaginatedMessages>(`/chat/threads/${threadId}/messages${before ? '?before=' + encodeURIComponent(before) : ''}`),
+
+  getThreadParticipant: (threadId: string) =>
+    apiClient.get<ThreadParticipantProfile>(`/chat/threads/${threadId}/participant`),
 
   sendMessage: async (data: { threadId: string; contentType: 'TEXT' | 'IMAGE' | 'FILE' | 'VIDEO' | 'DOCUMENT'; contentUrlOrText: string; replyToId?: string }): Promise<ChatMessage> => {
     const response = await apiClient.post(`/chat/threads/${data.threadId}/messages`, data);
     return response;
   },
 
-  sendMediaMessage: async (threadId: string, uri: string, mimeType: string, filename: string, replyToId?: string, durationMs?: number): Promise<ChatMessage> => {
+  sendMediaMessage: async (threadId: string, uri: string, mimeType: string, filename: string, replyToId?: string, durationMs?: number, caption?: string): Promise<ChatMessage> => {
     const formData = new FormData();
-    if (Platform.OS === 'web') {
-      const response = await fetch(uri);
-      if (!response.ok) throw new Error('Could not read attachment');
-      formData.append('file', await response.blob(), filename);
-    } else {
-      formData.append('file', { uri, name: filename, type: mimeType } as any);
-    }
+    await appendMultipartFile(formData, 'file', { uri, name: filename, mimeType }, filename);
 
     if (replyToId) {
       formData.append('replyToId', replyToId);
     }
-    
+
     if (durationMs !== undefined) {
       formData.append('durationMs', durationMs.toString());
     }
+    if (caption) formData.append('caption', caption);
 
-    const response = await apiClient.post(`/chat/threads/${threadId}/messages/media`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    const response = await apiClient.post(`/chat/threads/${threadId}/messages/media`, formData);
     return response;
   },
 
