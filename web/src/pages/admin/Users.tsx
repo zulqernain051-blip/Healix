@@ -1,11 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../../store/auth';
 import { useAdminStore } from '../../store/admin';
 import { Search, Eye, AlertTriangle, CheckCircle, Ban, Trash2 } from 'lucide-react';
+import { PortalDialog } from '../../components/PortalDialog';
+
+type Invitation = {
+  id: string;
+  email?: string;
+  phone?: string;
+  role: string;
+  expiresAt: string;
+  usedAt: string | null;
+};
 
 export default function Users() {
   const { usersData, fetchUsers, fetchUserDetail, userDetail, updateUserStatus, deleteUser, isLoading } = useAdminStore();
-  const [inviteEmail,setInviteEmail] = useState(''), [inviteRole,setInviteRole] = useState('ADMIN'), [inviteToken,setInviteToken] = useState(''), [inviteError,setInviteError] = useState(''), [inviteBusy,setInviteBusy] = useState(false);
+  const [inviteEmail,setInviteEmail] = useState(''), [inviteRole,setInviteRole] = useState(''), [inviteToken,setInviteToken] = useState(''), [inviteError,setInviteError] = useState(''), [inviteBusy,setInviteBusy] = useState(false);
+  const tokenInput = useRef<HTMLInputElement>(null);
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
+  const [replaceTarget, setReplaceTarget] = useState<string | null>(null);
+  const [directoryError, setDirectoryError] = useState('');
+  const [detailError, setDetailError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
   const [createRole, setCreateRole] = useState<'DOCTOR' | 'PARAMEDIC'>('DOCTOR');
   const [createForm, setCreateForm] = useState({ fullName: '', email: '', phone: '', password: '', cnic: '', credential: '' });
   const [createError, setCreateError] = useState('');
@@ -23,15 +42,58 @@ export default function Users() {
   const [newStatus, setNewStatus] = useState<'ACTIVE' | 'SUSPENDED'>('SUSPENDED');
 
   useEffect(() => {
-    fetchUsers({ search, role, status, page, limit: 10 }).catch(() => {});
+    let current = true;
+    setDirectoryError('');
+    fetchUsers({ search, role, status, page, limit: 10 }).catch(error => {
+      if (current) setDirectoryError(error.message);
+    });
+    return () => { current = false; };
   }, [search, role, status, page]);
 
+  const loadInvitations = async () => {
+    setHistoryLoading(true);
+    setHistoryError('');
+    try {
+      setInvitations(await api('GET', '/admin/invitations'));
+    } catch (error: any) {
+      setHistoryError(error.message);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+  useEffect(() => { void loadInvitations(); }, []);
+  useEffect(() => { if (inviteToken) tokenInput.current?.focus(); }, [inviteToken]);
+
+  const issueInvitation = async (replaceId?: string) => {
+    setInviteBusy(true);
+    setInviteError('');
+    setInviteToken('');
+    try {
+      const result = replaceId
+        ? await api('POST', `/admin/invitations/${replaceId}/replace`)
+        : await api('POST', '/admin/users/invite', { email: inviteEmail, role: inviteRole });
+      setInviteToken(result.token);
+      setReplaceTarget(null);
+      await loadInvitations();
+    } catch (error: any) {
+      setInviteError(error.message);
+    } finally {
+      setInviteBusy(false);
+    }
+  };
+
   const handleOpenDetail = async (user: any) => {
+    setDetailError('');
     setSelectedUser(user);
-    await fetchUserDetail(user.id);
+    try {
+      await fetchUserDetail(user.id);
+    } catch (error: any) {
+      setDetailError(error.message);
+    }
   };
 
   const handleOpenStatusModal = (user: any, targetStatus: 'ACTIVE' | 'SUSPENDED') => {
+    setActionError('');
     setSelectedUser(user);
     setNewStatus(targetStatus);
     setModalAction('STATUS');
@@ -39,32 +101,41 @@ export default function Users() {
   };
 
   const handleOpenDeleteModal = (user: any) => {
+    setActionError('');
     setSelectedUser(user);
     setModalAction('DELETE');
     setActionReason('');
   };
 
   const handleStatusSubmit = async () => {
-    if (!selectedUser || actionReason.length < 5) return;
+    if (!selectedUser || actionReason.trim().length < 5 || actionBusy) return;
+    setActionBusy(true);
+    setActionError('');
     try {
       await updateUserStatus(selectedUser.id, newStatus, actionReason);
       setModalAction(null);
       setSelectedUser(null);
       fetchUsers({ search, role, status, page, limit: 10 }).catch(() => {});
     } catch (e: any) {
-      alert(e.message || 'Action failed');
+      setActionError(e.message || 'Action failed');
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const handleDeleteSubmit = async () => {
-    if (!selectedUser || actionReason.length < 5) return;
+    if (!selectedUser || actionReason.trim().length < 5 || actionBusy) return;
+    setActionBusy(true);
+    setActionError('');
     try {
       await deleteUser(selectedUser.id, actionReason);
       setModalAction(null);
       setSelectedUser(null);
       fetchUsers({ search, role, status, page, limit: 10 }).catch(() => {});
     } catch (e: any) {
-      alert(e.message || 'Action failed');
+      setActionError(e.message || 'Action failed');
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -78,32 +149,32 @@ export default function Users() {
       </div>
 
       <div className="admin-onboarding-grid">
-        <form className="card" onSubmit={async e => { e.preventDefault(); setInviteBusy(true); setInviteError(''); setInviteToken(''); try { const result = await api('POST','/admin/users/invite',{email:inviteEmail,role:inviteRole}); setInviteToken(result.token); } catch(e:any) { setInviteError(e.message); } finally { setInviteBusy(false); } }}>
+        <form className="card" onSubmit={event => { event.preventDefault(); void issueInvitation(); }}>
           <h3>Invite a Healix user</h3>
           <div className="form-group">
             <label>Email<input required type="email" className="form-input" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)}/></label>
           </div>
           <div className="form-group">
-            <label>Role<select className="form-input" value={inviteRole} onChange={e => setInviteRole(e.target.value)}>{['ADMIN','DOCTOR','PARAMEDIC','NURSE','PATIENT'].map(r => <option key={r}>{r}</option>)}</select></label>
+            <label>Role<select required className="form-input" value={inviteRole} onChange={e => setInviteRole(e.target.value)}><option value="">Choose a role</option>{['ADMIN','DOCTOR','PARAMEDIC','NURSE','PATIENT'].map(r => <option key={r}>{r}</option>)}</select></label>
           </div>
           <button className="btn btn-primary" disabled={inviteBusy}>Create invitation</button>
-          {inviteError && <p role="alert">{inviteError}</p>}
-          {inviteToken && <p style={{ marginTop: '10px', fontSize: '12.5px' }}>Share privately. Accept in the Healix app via Sign In → Accept an invitation. Token (expires in seven days): <code>{inviteToken}</code></p>}
         </form>
         <form className="card" onSubmit={async e => {
           e.preventDefault(); setCreateBusy(true); setCreateError(''); setCreateMessage('');
           try {
             const path = createRole === 'DOCTOR' ? '/admin/users/doctor' : '/admin/users/paramedic';
             const credential = createRole === 'DOCTOR' ? { pmdcNumber: createForm.credential } : { certificationNumber: createForm.credential };
-            await api('POST', path, { ...createForm, ...credential });
-            setCreateMessage(`${createRole === 'DOCTOR' ? 'Doctor' : 'Paramedic'} account created. The user can sign in now.`);
+            const account = await api('POST', path, { ...createForm, ...credential });
+            setCreateMessage(createRole === 'PARAMEDIC' ? 'Paramedic account created. The user can sign in now.'
+              : account.verificationEmailSent ? 'Doctor account created. The doctor must verify their email before signing in.'
+              : 'Doctor account created. The doctor can request a verification code from the sign-in page.');
             setCreateForm({ fullName: '', email: '', phone: '', password: '', cnic: '', credential: '' });
-            await fetchUsers({ search, role, status, page, limit: 10 });
+            void fetchUsers({ search, role, status, page, limit: 10 }).catch(error => setDirectoryError(error.message));
           } catch (error: any) { setCreateError(error.message || 'Account creation failed'); }
           finally { setCreateBusy(false); }
         }}>
           <h3>Create doctor or paramedic account</h3>
-          <p>The account is active as soon as you create it. Share the sign-in details privately.</p>
+          <p>Share the sign-in details privately. Doctors verify their email before their first sign-in.</p>
           <div className="form-grid-2">
             <label>Role<select className="form-input" value={createRole} onChange={e => setCreateRole(e.target.value as 'DOCTOR' | 'PARAMEDIC')}><option value="DOCTOR">Doctor</option><option value="PARAMEDIC">Paramedic</option></select></label>
             <label>Full name<input required className="form-input" value={createForm.fullName} onChange={e => setCreateForm({ ...createForm, fullName: e.target.value })} /></label>
@@ -117,6 +188,40 @@ export default function Users() {
           {createError && <p role="alert">{createError}</p>}{createMessage && <p role="status">{createMessage}</p>}
         </form>
       </div>
+      <section className="card">
+        <h3>Invitation history</h3>
+        {inviteError && <p role="alert">{inviteError}</p>}
+        {inviteToken && (
+          <div className="form-group" role="status">
+            <label>New token · share privately
+              <input ref={tokenInput} className="form-input" readOnly value={inviteToken} onFocus={event => event.target.select()} />
+            </label>
+            <p>The token expires in seven days. Open Sign In → Accept Invitation to use it.</p>
+          </div>
+        )}
+        {historyLoading && <p role="status">Loading invitations…</p>}
+        {historyError && <p role="alert">{historyError} <button type="button" className="btn btn-ghost" onClick={() => void loadInvitations()}>Retry</button></p>}
+        {!historyLoading && !historyError && (invitations.length ? (
+          <div className="table-container">
+            <table>
+              <thead><tr><th>Recipient</th><th>Role</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead>
+              <tbody>{invitations.map(invitation => (
+                <tr key={invitation.id}>
+                  <td>{invitation.email || invitation.phone}</td><td>{invitation.role}</td>
+                  <td>{invitation.usedAt ? 'Accepted' : Date.parse(invitation.expiresAt) <= Date.now() ? 'Expired' : 'Pending'}</td>
+                  <td>{new Date(invitation.expiresAt).toLocaleDateString()}</td>
+                  <td>{!invitation.usedAt && (replaceTarget === invitation.id ? (
+                    <>
+                      <button type="button" className="btn btn-primary" disabled={inviteBusy} onClick={() => void issueInvitation(invitation.id)}>Replace old token</button>
+                      <button type="button" className="btn btn-ghost" disabled={inviteBusy} onClick={() => setReplaceTarget(null)}>Cancel</button>
+                    </>
+                  ) : <button type="button" className="btn btn-ghost" disabled={inviteBusy} onClick={() => setReplaceTarget(invitation.id)}>Reissue</button>)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ) : <p>No invitations have been created.</p>)}
+      </section>
       <div className="toolbar">
         <div className="search-box">
           <Search />
@@ -146,6 +251,10 @@ export default function Users() {
         </select>
       </div>
 
+      {directoryError && <p role="alert">{directoryError} <button className="btn btn-ghost" onClick={() => {
+        setDirectoryError('');
+        void fetchUsers({ search, role, status, page, limit: 10 }).catch(error => setDirectoryError(error.message));
+      }}>Retry</button></p>}
       <div className="card">
         <div className="table-container">
           <table>
@@ -203,9 +312,9 @@ export default function Users() {
                   </td>
                 </tr>
               ))}
-              {uData.users.length === 0 && (
+              {uData.users.length === 0 && !directoryError && (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: '24px' }}>No users found matching filters.</td>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '24px' }}>{isLoading ? 'Loading users…' : 'No users found matching filters.'}</td>
                 </tr>
               )}
             </tbody>
@@ -222,9 +331,15 @@ export default function Users() {
       </div>
 
       {/* User Detail Panel Drawer/Modal */}
-      {selectedUser && !modalAction && userDetail && (
-        <div className="modal-overlay" onClick={() => setSelectedUser(null)}>
-          <div className="modal" style={{ maxWidth: '600px' }} onClick={(e) => e.stopPropagation()}>
+      {selectedUser && !modalAction && userDetail?.id !== selectedUser.id && (
+        <PortalDialog label="User details" onClose={() => setSelectedUser(null)}>
+          <p role={detailError ? 'alert' : 'status'}>{detailError || 'Loading user details…'}</p>
+          {detailError && <button className="btn btn-primary" onClick={() => void handleOpenDetail(selectedUser)}>Retry</button>}
+          <button className="btn btn-ghost" onClick={() => setSelectedUser(null)}>Close</button>
+        </PortalDialog>
+      )}
+      {selectedUser && !modalAction && userDetail?.id === selectedUser.id && (
+          <PortalDialog label="User details" style={{ maxWidth: '600px' }} onClose={() => setSelectedUser(null)}>
             <h3 className="modal-title">Inspection: {userDetail.fullName}</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
               <div><strong>User ID:</strong> {userDetail.id}</div>
@@ -259,14 +374,12 @@ export default function Users() {
             <div className="modal-actions">
               <button className="btn btn-ghost" onClick={() => setSelectedUser(null)}>Close</button>
             </div>
-          </div>
-        </div>
+          </PortalDialog>
       )}
 
       {/* Status Modal (Activate/Deactivate) */}
       {modalAction === 'STATUS' && selectedUser && (
-        <div className="modal-overlay">
-          <div className="modal">
+          <PortalDialog label="Confirm account status change" onClose={() => { if (!actionBusy) { setModalAction(null); setSelectedUser(null); } }}>
             <h3 className="modal-title">Confirm Account Status Modification</h3>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '16px' }}>
               You are about to change the status of <strong>{selectedUser.fullName}</strong> to <strong>{newStatus}</strong>.
@@ -281,20 +394,19 @@ export default function Users() {
                 onChange={(e) => setActionReason(e.target.value)}
               />
             </div>
+            {actionError && <p role="alert">{actionError}</p>}
             <div className="modal-actions">
-              <button className="btn btn-ghost" onClick={() => setModalAction(null)}>Cancel</button>
-              <button className="btn btn-primary" disabled={actionReason.length < 5} onClick={handleStatusSubmit}>
+              <button className="btn btn-ghost" disabled={actionBusy} onClick={() => { setModalAction(null); setSelectedUser(null); }}>Cancel</button>
+              <button className="btn btn-primary" disabled={actionBusy || actionReason.trim().length < 5} onClick={handleStatusSubmit}>
                 Confirm Action
               </button>
             </div>
-          </div>
-        </div>
+          </PortalDialog>
       )}
 
       {/* Delete Modal */}
       {modalAction === 'DELETE' && selectedUser && (
-        <div className="modal-overlay">
-          <div className="modal">
+          <PortalDialog label="Confirm account deletion" onClose={() => { if (!actionBusy) { setModalAction(null); setSelectedUser(null); } }}>
             <h3 className="modal-title" style={{ color: 'var(--red)' }}>Confirm Soft-Delete</h3>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '16px' }}>
               Are you sure you want to soft-delete <strong>{selectedUser.fullName}</strong>? This will revoke active sessions and hide the user account from general registry views.
@@ -309,14 +421,14 @@ export default function Users() {
                 onChange={(e) => setActionReason(e.target.value)}
               />
             </div>
+            {actionError && <p role="alert">{actionError}</p>}
             <div className="modal-actions">
-              <button className="btn btn-ghost" onClick={() => setModalAction(null)}>Cancel</button>
-              <button className="btn btn-danger" disabled={actionReason.length < 5} onClick={handleDeleteSubmit}>
+              <button className="btn btn-ghost" disabled={actionBusy} onClick={() => { setModalAction(null); setSelectedUser(null); }}>Cancel</button>
+              <button className="btn btn-danger" disabled={actionBusy || actionReason.trim().length < 5} onClick={handleDeleteSubmit}>
                 Soft-Delete Account
               </button>
             </div>
-          </div>
-        </div>
+          </PortalDialog>
       )}
     </div>
   );
