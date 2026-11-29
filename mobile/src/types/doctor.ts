@@ -84,3 +84,34 @@ export interface ConsultationDoctor {
   };
 }
 
+export interface DoctorVerificationCheck {
+  id?: string;
+  status: 'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  fileUrl?: string;
+  rejectionReason?: string | null;
+  uploadedAt?: string;
+}
+
+export interface DoctorVerificationPayload {
+  id: string;
+  pmdcNumber: string;
+  cnic: string;
+  bio: string | null;
+  verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'REVOKED' | string;
+  verificationApprovedAt: string | null;
+  rejectionReason: string | null;
+  revocationReason: string | null;
+  accountStatus: string;
+  documents: Array<{
+    id: string;
+    documentType: string;
+    fileUrl: string;
+    status: string;
+    verified: boolean;
+    rejectionReason?: string | null;
+    uploadedAt: string;
+  }>;
+  checks: Record<string, DoctorVerificationCheck>;
+}
+
+
