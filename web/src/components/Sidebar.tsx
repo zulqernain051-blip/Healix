@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/auth';
 import {
   LayoutDashboard,
@@ -22,7 +22,6 @@ import {
 interface SidebarProps {
   role: 'ADMIN' | 'DOCTOR';
   activeTab: string;
-  setActiveTab: (tab: string) => void;
 }
 
 interface NavSection {
@@ -30,9 +29,10 @@ interface NavSection {
   items: { id: string; label: string; icon: React.ComponentType<{ className?: string }> }[];
 }
 
-export default function Sidebar({ role, activeTab, setActiveTab }: SidebarProps) {
+export default function Sidebar({ role, activeTab }: SidebarProps) {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('healix_web_theme');
     return saved === 'dark' ? 'dark' : 'light';
@@ -62,6 +62,7 @@ export default function Sidebar({ role, activeTab, setActiveTab }: SidebarProps)
       items: [
         { id: 'nurses', label: 'Nurse Verification', icon: CheckSquare },
         { id: 'doctors', label: 'Doctor Verification', icon: ShieldCheck },
+        { id: 'paramedics', label: 'Paramedic Verification', icon: Ambulance },
         { id: 'marketplace', label: 'Marketplace Monitor', icon: Layers },
       ],
     },
@@ -94,6 +95,7 @@ export default function Sidebar({ role, activeTab, setActiveTab }: SidebarProps)
     {
       title: 'Insights & Security',
       items: [
+        { id: 'credentials', label: 'PMDC & Verification', icon: ShieldCheck },
         { id: 'analytics', label: 'Analytics & Reports', icon: BarChart3 },
         { id: 'security', label: 'Account Security', icon: ShieldCheck },
       ],
@@ -110,24 +112,27 @@ export default function Sidebar({ role, activeTab, setActiveTab }: SidebarProps)
           <div className="sidebar-logo-text">Healix</div>
           <div className="sidebar-logo-sub">{role === 'ADMIN' ? 'Governance' : 'Doctor Portal'}</div>
         </div>
+        <button type="button" className="btn btn-ghost sidebar-menu-toggle" aria-expanded={menuOpen}
+          aria-controls="portal-navigation" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? 'Close menu' : 'Menu'}</button>
       </div>
 
-      <nav className="sidebar-nav" aria-label="Primary Navigation">
+      <nav id="portal-navigation" className={`sidebar-nav ${menuOpen ? 'menu-open' : ''}`} aria-label="Primary Navigation">
         {sections.map((section) => (
           <div key={section.title}>
             <div className="sidebar-section">{section.title}</div>
             {section.items.map((item) => {
               const Icon = item.icon;
               return (
-                <button
+                  <Link
                   key={item.id}
-                  type="button"
                   className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-                  onClick={() => setActiveTab(item.id)}
+                    aria-current={activeTab === item.id ? 'page' : undefined}
+                    to={`/${role.toLowerCase()}${item.id === 'dashboard' ? '' : '/' + item.id}`}
+                    onClick={() => setMenuOpen(false)}
                 >
                   <Icon className="nav-icon" />
                   <span>{item.label}</span>
-                </button>
+                  </Link>
               );
             })}
           </div>
