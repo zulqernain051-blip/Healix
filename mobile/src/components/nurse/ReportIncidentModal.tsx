@@ -99,9 +99,9 @@ const createStyles = (COLORS: ThemeColors) => (StyleSheet.create({
     justifyContent: 'center',
     padding: SPACING.lg,
   },
-  modalContent: {
+  modalContent: { width: '100%', maxWidth: 500, alignSelf: 'center',
     backgroundColor: COLORS.surfaceCard,
-    borderRadius: RADIUS.lg,
+    borderRadius: 0,
     padding: SPACING.xl,
     borderWidth: 1,
     borderColor: COLORS.red,
